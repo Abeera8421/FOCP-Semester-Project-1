@@ -18,6 +18,14 @@ const uint64_t CMS_ID_1 = 588618ULL; // Abdullah Anwar
 const uint64_t CMS_ID_2 = 586533ULL; // Abeera Ahsan
 const uint64_t CMS_ID_3 = 589529ULL; // Hooria Mansoor
 
+// ---------------- TERMINAL COLORS (ANSI ESCAPE CODES) ----------------
+const string RESET  = "\033[0m";
+const string BOLD   = "\033[1m";
+const string RED    = "\033[31m"; // Errors, Scalping & Double-Entry Alerts
+const string GREEN  = "\033[32m"; // Success, Mined Blocks & VALID Passes
+const string YELLOW = "\033[33m"; // Pending Mempool, Fees & Warnings
+const string CYAN   = "\033[36m"; // Headers, Menu & Digital QR Pass
+
 // ---------------- 6 PROCEDURAL STRUCTURES ----------------
 
 // 1. Event Structure
@@ -163,7 +171,7 @@ int main()
     do
     {
         showMenu();
-        cout << "Enter your choice: ";
+        cout << BOLD << "  Enter your choice: " << RESET;
         if (!(cin >> choice))
         {
             cin.clear();
@@ -189,10 +197,10 @@ int main()
                 saveBlockchain();
                 displaySummaryReport();
                 freeBlockchain();
-                cout << "Exiting TicketChain System...\n";
+                cout << CYAN << "\n  Exiting TicketChain System...\n\n" << RESET;
                 break;
             default:
-                cout << "Invalid choice!\n";
+                cout << RED << "\n  Invalid choice! Please select a valid option.\n" << RESET;
         }
 
     } while (choice != 0);
@@ -204,20 +212,33 @@ int main()
 
 void showMenu()
 {
-    cout << "\n========== TICKETCHAIN (NUST SEECS 2026) ==========\n";
-    cout << "1.  Create Wallet\n";
-    cout << "2.  Display Wallets & Tickets\n";
-    cout << "3.  Create Event (PoA Organizer)\n";
-    cout << "4.  Create Ticket Transaction (Mint / Resale / Gate Check-In)\n";
-    cout << "5.  View Mempool\n";
-    cout << "6.  Mine Block (Proof-of-Work)\n";
-    cout << "7.  View Ticket QR Code\n";
-    cout << "8.  Display Blockchain Explorer\n";
-    cout << "9.  Verify Blockchain\n";
-    cout << "10. Tamper Attack Demo\n";
-    cout << "11. 64-bit ARX Avalanche Demo\n";
-    cout << "12. Save Blockchain\n";
-    cout << "0.  Exit & Summary Report\n";
+    cout << "\n\n";
+    cout << CYAN << BOLD << "  +================================================================+\n";
+    cout << "  |             TICKETCHAIN  |  NUST SEECS 2026 (BESE-26)          |\n";
+    cout << "  +================================================================+\n" << RESET;
+    cout << "\n";
+    cout << CYAN << "    [ SETUP & PASSES ]\n" << RESET;
+    cout << "      1.  Create Wallet\n";
+    cout << "      2.  Display Wallets & Tickets\n";
+    cout << "      3.  Create Event (PoA Organizer)\n";
+    cout << "      7.  View Ticket QR Code\n";
+    cout << "\n";
+    cout << YELLOW << "    [ TRANSACTIONS & MINING ]\n" << RESET;
+    cout << "      4.  Create Ticket Transaction (Mint / Resale / Gate Check-In)\n";
+    cout << "      5.  View Mempool\n";
+    cout << "      6.  Mine Block (Proof-of-Work)\n";
+    cout << "\n";
+    cout << GREEN << "    [ LEDGER, SECURITY & FILE ]\n" << RESET;
+    cout << "      8.  Display Blockchain Explorer\n";
+    cout << "      9.  Verify Blockchain\n";
+    cout << "      10. Tamper Attack Demo\n";
+    cout << "      11. 64-bit ARX Avalanche Demo\n";
+    cout << "      12. Save Blockchain\n";
+    cout << "\n";
+    cout << RED << "      0.  Exit & Summary Report\n" << RESET;
+    cout << "\n";
+    cout << CYAN << "  +================================================================+\n" << RESET;
+    cout << "\n";
 }
 
 // Reads multi-word text safely and replaces spaces with '_' for clean file saving
@@ -286,33 +307,33 @@ void createWallet()
 {
     if (walletCount >= MAX_WALLETS)
     {
-        cout << "Cannot create wallet: Maximum wallet capacity reached.\n";
+        cout << RED << "\n  Cannot create wallet: Maximum wallet capacity reached.\n" << RESET;
         return;
     }
 
     Wallet newWallet;
     int organizerChoice;
 
-    cout << "Enter new Wallet ID (e.g., W1): ";
+    cout << "\n  Enter new Wallet ID (e.g., W1): ";
     cin >> newWallet.walletID;
     if (findWallet(newWallet.walletID) != -1)
     {
-        cout << "Error: That Wallet ID already exists.\n";
+        cout << RED << "\n  Error: That Wallet ID already exists.\n" << RESET;
         return;
     }
 
-    cout << "Enter Owner Name: ";
+    cout << "  Enter Owner Name: ";
     newWallet.ownerName = readSafeText();
 
-    cout << "Enter Starting Balance (PKR): ";
+    cout << "  Enter Starting Balance (PKR): ";
     cin >> newWallet.balance;
     if (newWallet.balance < 0)
     {
-        cout << "Error: Starting balance cannot be negative.\n";
+        cout << RED << "\n  Error: Starting balance cannot be negative.\n" << RESET;
         return;
     }
 
-    cout << "Is this wallet an approved Event Organizer? (1 = Yes, 0 = No): ";
+    cout << "  Is this wallet an approved Event Organizer? (1 = Yes, 0 = No): ";
     cin >> organizerChoice;
     newWallet.isPoAOrganizer = (organizerChoice == 1);
 
@@ -324,9 +345,9 @@ void createWallet()
     wallets[walletCount] = newWallet;
     walletCount++;
 
-    cout << "Success! Wallet '" << newWallet.walletID << "' created for "
+    cout << GREEN << "\n  Success! Wallet '" << newWallet.walletID << "' created for "
          << newWallet.ownerName << " ("
-         << (newWallet.isPoAOrganizer ? "Event Organizer" : "Student") << ").\n";
+         << (newWallet.isPoAOrganizer ? "Event Organizer" : "Student") << ").\n" << RESET;
 }
 
 // 3. Create an Official Event (Only Approved Organizers Allowed)
@@ -334,18 +355,18 @@ void createEvent()
 {
     if (eventCount >= MAX_EVENTS)
     {
-        cout << "Cannot create event: Maximum event limit reached.\n";
+        cout << RED << "\n  Cannot create event: Maximum event limit reached.\n" << RESET;
         return;
     }
 
     string organizerID;
-    cout << "Enter Organizer Wallet ID: ";
+    cout << "\n  Enter Organizer Wallet ID: ";
     cin >> organizerID;
 
     int organizerIndex = findWallet(organizerID);
     if (organizerIndex == -1 || !wallets[organizerIndex].isPoAOrganizer)
     {
-        cout << "Access Denied: Only approved Event Organizers can create events.\n";
+        cout << RED << "\n  Access Denied: Only approved Event Organizers can create events.\n" << RESET;
         return;
     }
 
@@ -354,66 +375,73 @@ void createEvent()
     newEvent.organizerID = organizerID;
     newEvent.mintedCount = 0;
 
-    cout << "Enter Event Name: ";
+    cout << "  Enter Event Name: ";
     newEvent.eventName = readSafeText();
 
-    cout << "Enter Official Ticket Price (PKR): ";
+    cout << "  Enter Official Ticket Price (PKR): ";
     cin >> newEvent.basePrice;
 
-    cout << "Enter Total Number of Seats: ";
+    cout << "  Enter Total Number of Seats: ";
     cin >> newEvent.totalSupply;
 
     if (newEvent.basePrice <= 0 || newEvent.totalSupply <= 0)
     {
-        cout << "Error: Ticket price and seat count must be greater than zero.\n";
+        cout << RED << "\n  Error: Ticket price and seat count must be greater than zero.\n" << RESET;
         return;
     }
 
     events[eventCount] = newEvent;
     eventCount++;
 
-    cout << "Success! Event #" << newEvent.eventID << " ('" << newEvent.eventName
-         << "') is now live at " << newEvent.basePrice << " PKR per ticket.\n";
+    cout << GREEN << "\n  Success! Event #" << newEvent.eventID << " ('" << newEvent.eventName
+         << "') is now live at " << newEvent.basePrice << " PKR per ticket.\n" << RESET;
 }
 
 // 4. Display a Ticket's ASCII QR Code Pass
 void generateTicketQR()
 {
     int ticketID;
-    cout << "Enter Ticket ID to view QR Pass: ";
+    cout << "\n  Enter Ticket ID to view QR Pass: ";
     cin >> ticketID;
 
     int ticketIndex = findTicket(ticketID);
     if (ticketIndex == -1)
     {
-        cout << "Error: Ticket #" << ticketID << " does not exist.\n";
+        cout << RED << "\n  Error: Ticket #" << ticketID << " does not exist.\n" << RESET;
         return;
     }
 
     Ticket currentTicket = tickets[ticketIndex];
-    cout << "\n================ DIGITAL EVENT PASS ================\n";
-    cout << "Ticket ID     : #" << currentTicket.ticketID << " (Event #" << currentTicket.eventID << ")\n";
-    cout << "Owner         : " << currentTicket.ownerID << "\n";
-    cout << "Status        : " << currentTicket.state << "\n";
-    cout << "Security Seal : " << currentTicket.qrPassSeal << "\n\n";
+    string stateColor = (currentTicket.state == "VALID") ? GREEN : RED;
 
-    // Draw an 8x8 visual QR code from the ticket's security seal
-    cout << "  +----------------+\n";
+    cout << "\n";
+    cout << CYAN << BOLD << "  +================================================+\n";
+    cout << "  |              DIGITAL EVENT PASS                |\n";
+    cout << "  +================================================+\n" << RESET;
+    cout << "\n";
+    cout << "    Ticket ID     : " << BOLD << "#" << currentTicket.ticketID << RESET
+         << " (Event #" << currentTicket.eventID << ")\n";
+    cout << "    Owner         : " << currentTicket.ownerID << "\n";
+    cout << "    Status        : " << stateColor << BOLD << currentTicket.state << RESET << "\n";
+    cout << "    Security Seal : " << YELLOW << currentTicket.qrPassSeal << RESET << "\n\n";
+
+    // Draw an 8x8 visual QR code centered with clean indentation
+    cout << CYAN << "                  +----------------+\n" << RESET;
     for (int row = 0; row < 8; row++)
     {
-        cout << "  |";
+        cout << CYAN << "                  |" << RESET;
         for (int col = 0; col < 8; col++)
         {
             char letter = currentTicket.qrPassSeal[(row + col) % currentTicket.qrPassSeal.length()];
             if (letter % 2 == 0)
-                cout << "##";
+                cout << BOLD << "##" << RESET;
             else
                 cout << "  ";
         }
-        cout << "|\n";
+        cout << CYAN << "|\n" << RESET;
     }
-    cout << "  +----------------+\n";
-    cout << "====================================================\n";
+    cout << CYAN << "                  +----------------+\n\n";
+    cout << BOLD << "  +================================================+\n" << RESET;
 }
 
 // 5. Create a Ticket Action (Issue New Ticket, Resell Ticket, or Scan at Gate)
@@ -421,16 +449,16 @@ void createTransaction()
 {
     if (mempoolCount >= MAX_TRANSACTIONS)
     {
-        cout << "Waiting list (Mempool) is full! Mine a block first.\n";
+        cout << YELLOW << "\n  Waiting list (Mempool) is full! Mine a block first.\n" << RESET;
         return;
     }
 
     int actionChoice;
-    cout << "\nWhat would you like to do?\n"
-         << "1. Issue New Ticket (Organizer to Student)\n"
-         << "2. Resell Ticket (Student to Student - Max 1.2x price)\n"
-         << "3. Scan Ticket at Venue Gate (One-Time Entry)\n"
-         << "Enter choice: ";
+    cout << CYAN << "\n  What would you like to do?\n" << RESET
+         << "    1. Issue New Ticket (Organizer to Student)\n"
+         << "    2. Resell Ticket (Student to Student - Max 1.2x price)\n"
+         << "    3. Scan Ticket at Venue Gate (One-Time Entry)\n\n"
+         << "  Enter choice: ";
     cin >> actionChoice;
 
     Transaction newTx;
@@ -441,11 +469,11 @@ void createTransaction()
     if (actionChoice == 1)
     {
         newTx.type = "MINT";
-        cout << "Enter Organizer Wallet ID: ";
+        cout << "  Enter Organizer Wallet ID: ";
         cin >> newTx.sender;
-        cout << "Enter Student Buyer Wallet ID: ";
+        cout << "  Enter Student Buyer Wallet ID: ";
         cin >> newTx.receiver;
-        cout << "Enter Event ID: ";
+        cout << "  Enter Event ID: ";
         cin >> newTx.eventID;
 
         int eventIndex = findEvent(newTx.eventID);
@@ -457,48 +485,51 @@ void createTransaction()
     else if (actionChoice == 2)
     {
         newTx.type = "RESALE";
-        cout << "Enter Current Owner Wallet ID: ";
+        cout << "  Enter Current Owner Wallet ID: ";
         cin >> newTx.sender;
-        cout << "Enter New Buyer Wallet ID: ";
+        cout << "  Enter New Buyer Wallet ID: ";
         cin >> newTx.receiver;
-        cout << "Enter Ticket ID to resell: ";
+        cout << "  Enter Ticket ID to resell: ";
         cin >> newTx.ticketID;
-        cout << "Enter Resale Price (PKR): ";
+        cout << "  Enter Resale Price (PKR): ";
         cin >> newTx.amount;
     }
     else if (actionChoice == 3)
     {
         newTx.type     = "CHECKIN";
         newTx.receiver = "VENUE_GATE";
-        cout << "Enter Ticket Owner Wallet ID: ";
+        cout << "  Enter Ticket Owner Wallet ID: ";
         cin >> newTx.sender;
-        cout << "Enter Ticket ID being scanned: ";
+        cout << "  Enter Ticket ID being scanned: ";
         cin >> newTx.ticketID;
     }
     else
     {
-        cout << "Invalid option selected.\n";
+        cout << RED << "\n  Invalid option selected.\n" << RESET;
         return;
     }
 
-    cout << "Enter Miner Fee (PKR): ";
+    cout << "  Enter Miner Fee (PKR): ";
     cin >> newTx.fee;
 
     newTx.transactionID = "TX-" + to_string(totalTxConfirmed + mempoolCount + 1);
     newTx.timestamp     = time(nullptr);
     newTx.status        = "PENDING";
 
+    // Sign the transaction using the sender's private key
     int senderIndex = findWallet(newTx.sender);
     if (senderIndex != -1)
     {
         newTx.signature = signTransaction(newTx, wallets[senderIndex].privateKey);
     }
 
+    // Check all smart rules before adding to the waiting list
     if (validateTransaction(newTx))
     {
         mempool[mempoolCount] = newTx;
         mempoolCount++;
-        cout << "Approved! Transaction " << newTx.transactionID << " added to the waiting list (Mempool).\n";
+        cout << GREEN << "\n  Approved! Transaction " << newTx.transactionID
+             << " added to the waiting list (Mempool).\n" << RESET;
     }
     else
     {
@@ -512,7 +543,7 @@ bool validateTransaction(Transaction& tx)
     int senderIndex = findWallet(tx.sender);
     if (senderIndex == -1 || tx.amount < 0 || tx.fee < 0 || !verifySignature(tx))
     {
-        cout << "Rejected: Sender wallet not found, negative amount, or invalid signature.\n";
+        cout << RED << "\n  Rejected: Sender wallet not found, negative amount, or invalid signature.\n" << RESET;
         return false;
     }
 
@@ -524,17 +555,17 @@ bool validateTransaction(Transaction& tx)
 
         if (!wallets[senderIndex].isPoAOrganizer)
         {
-            cout << "Rejected: Only approved Event Organizers can issue new tickets.\n";
+            cout << RED << "\n  Rejected: Only approved Event Organizers can issue new tickets.\n" << RESET;
             return false;
         }
         if (buyerIndex == -1 || eventIndex == -1 || events[eventIndex].mintedCount >= events[eventIndex].totalSupply)
         {
-            cout << "Rejected: Buyer wallet does not exist or the event is sold out.\n";
+            cout << RED << "\n  Rejected: Buyer wallet does not exist or the event is sold out.\n" << RESET;
             return false;
         }
         if (wallets[buyerIndex].balance < tx.amount + tx.fee)
         {
-            cout << "Rejected: Buyer does not have enough balance to pay for the ticket and fee.\n";
+            cout << RED << "\n  Rejected: Buyer does not have enough balance to pay for the ticket and fee.\n" << RESET;
             return false;
         }
         return true;
@@ -548,25 +579,25 @@ bool validateTransaction(Transaction& tx)
 
         if (buyerIndex == -1 || ticketIndex == -1 || tx.sender == tx.receiver)
         {
-            cout << "Rejected: Invalid buyer, invalid ticket, or cannot sell a ticket to yourself.\n";
+            cout << RED << "\n  Rejected: Invalid buyer, invalid ticket, or cannot sell a ticket to yourself.\n" << RESET;
             return false;
         }
         if (tickets[ticketIndex].ownerID != tx.sender || tickets[ticketIndex].state != "VALID")
         {
-            cout << "Rejected: You do not own this ticket, or it has already been used.\n";
+            cout << RED << "\n  Rejected: You do not own this ticket, or it has already been used.\n" << RESET;
             return false;
         }
 
         double maxAllowedPrice = tickets[ticketIndex].originalPrice * 1.20;
         if (tx.amount > maxAllowedPrice)
         {
-            cout << "Rejected (Anti-Scalping Rule): Resale price cannot exceed 1.2x face value ("
-                 << maxAllowedPrice << " PKR).\n";
+            cout << RED << BOLD << "\n  Rejected (Anti-Scalping Rule): Resale price cannot exceed 1.2x face value ("
+                 << maxAllowedPrice << " PKR).\n" << RESET;
             return false;
         }
         if (wallets[buyerIndex].balance < tx.amount + tx.fee)
         {
-            cout << "Rejected: Buyer does not have enough balance.\n";
+            cout << RED << "\n  Rejected: Buyer does not have enough balance.\n" << RESET;
             return false;
         }
         return true;
@@ -578,17 +609,17 @@ bool validateTransaction(Transaction& tx)
         int ticketIndex = findTicket(tx.ticketID);
         if (ticketIndex == -1 || tickets[ticketIndex].ownerID != tx.sender)
         {
-            cout << "Rejected: Ticket does not exist or belongs to someone else.\n";
+            cout << RED << "\n  Rejected: Ticket does not exist or belongs to someone else.\n" << RESET;
             return false;
         }
         if (tickets[ticketIndex].state == "USED")
         {
-            cout << "Rejected (Double-Entry Blocked): This ticket has ALREADY been scanned at the gate!\n";
+            cout << RED << BOLD << "\n  Rejected (Double-Entry Blocked): This ticket has ALREADY been scanned at the gate!\n" << RESET;
             return false;
         }
         if (wallets[senderIndex].balance < tx.fee)
         {
-            cout << "Rejected: Insufficient balance to pay the gate verification fee.\n";
+            cout << RED << "\n  Rejected: Insufficient balance to pay the gate verification fee.\n" << RESET;
             return false;
         }
         return true;
@@ -600,19 +631,20 @@ bool validateTransaction(Transaction& tx)
 // 7. Show All Pending Transactions in the Waiting List (Mempool)
 void displayMempool()
 {
-    cout << "\n--- WAITING LIST / MEMPOOL (" << mempoolCount << " Pending) ---\n";
+    cout << YELLOW << BOLD << "\n  --- WAITING LIST / MEMPOOL (" << mempoolCount << " Pending) ---\n\n" << RESET;
     if (mempoolCount == 0)
     {
-        cout << "No pending transactions right now.\n";
+        cout << "    No pending transactions right now.\n";
         return;
     }
 
     for (int i = 0; i < mempoolCount; i++)
     {
-        cout << mempool[i].transactionID << " | Action: " << mempool[i].type
+        cout << "    " << YELLOW << mempool[i].transactionID << RESET
+             << " | Action: " << BOLD << mempool[i].type << RESET
              << " | From: " << mempool[i].sender << " -> To: " << mempool[i].receiver
              << " | Ticket #" << mempool[i].ticketID
-             << " | Fee: " << mempool[i].fee << " PKR\n";
+             << " | Fee: " << GREEN << mempool[i].fee << " PKR\n" << RESET;
     }
 }
 
@@ -620,13 +652,13 @@ void displayMempool()
 void mineBlock()
 {
     string minerID;
-    cout << "Enter Miner Wallet ID: ";
+    cout << "\n  Enter Miner Wallet ID: ";
     cin >> minerID;
 
     int minerIndex = findWallet(minerID);
     if (minerIndex == -1)
     {
-        cout << "Error: Miner wallet not found.\n";
+        cout << RED << "\n  Error: Miner wallet not found.\n" << RESET;
         return;
     }
 
@@ -753,8 +785,9 @@ void mineBlock()
     totalHashAttempts += attempts;
     totalMiningTime   += (double)(clock() - startTime) / CLOCKS_PER_SEC;
 
-    cout << "\nSuccess! Block #" << newBlock->blockNumber << " has been mined!\n"
-         << "Block Hash: " << newBlock->currentHash << " | Nonce: " << newBlock->nonce << "\n";
+    cout << GREEN << BOLD << "\n  Success! Block #" << newBlock->blockNumber << " has been mined!\n" << RESET
+         << "  Block Hash: " << CYAN << newBlock->currentHash << RESET
+         << " | Nonce: " << newBlock->nonce << "\n";
 }
 
 // =====================================================================
