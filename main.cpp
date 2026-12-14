@@ -794,9 +794,406 @@ void mineBlock()
 // [HOORIA] PERSISTENCE, EXPLORER, TAMPER DEMO & ANALYTICS
 // =====================================================================
 
-void displayWalletsAndTickets() { /* TODO */ }
-void displayBlockchain() { /* TODO */ }
-void tamperDemo() { /* TODO */ }
-void displaySummaryReport() { /* TODO */ }
-void saveBlockchain() { /* TODO */ }
-void loadBlockchain() { /* TODO */ }
+void displayWalletsAndTickets()
+{
+    cout << CYAN << BOLD << "\n  --- WALLETS (" << walletCount << ") ---\n\n" << RESET;
+    if (walletCount == 0)
+    {
+        cout << "    No wallets created yet.\n";
+    }
+    else
+    {
+        for (int i = 0; i < walletCount; i++)
+        {
+            cout << "    " << BOLD << wallets[i].walletID << RESET
+                 << " | Name: " << wallets[i].ownerName
+                 << " | Balance: " << GREEN << wallets[i].balance << " PKR" << RESET
+                 << " | Role: " << (wallets[i].isPoAOrganizer ? (YELLOW + string("PoA Organizer") + RESET) : "Student")
+                 << " | PubKey: " << wallets[i].publicKey << "\n";
+        }
+    }
+
+    cout << CYAN << BOLD << "\n  --- TICKETS (" << ticketCount << ") ---\n\n" << RESET;
+    if (ticketCount == 0)
+    {
+        cout << "    No tickets minted yet.\n";
+    }
+    else
+    {
+        for (int i = 0; i < ticketCount; i++)
+        {
+            string stateCol = (tickets[i].state == "VALID") ? GREEN : RED;
+            cout << "    Ticket #" << BOLD << tickets[i].ticketID << RESET
+                 << " | Event #" << tickets[i].eventID
+                 << " | Owner: " << tickets[i].ownerID
+                 << " | Price: " << tickets[i].originalPrice << " PKR"
+                 << " | State: " << stateCol << BOLD << tickets[i].state << RESET
+                 << " | Seal: " << YELLOW << tickets[i].qrPassSeal << RESET << "\n";
+        }
+    }
+}
+
+void displayBlockchain()
+{
+    cout << GREEN << BOLD << "\n  --- BLOCKCHAIN EXPLORER (Blocks: " << chain.blockCount << ") ---\n\n" << RESET;
+    if (chain.genesis == nullptr)
+    {
+        cout << RED << "    Chain is empty (no genesis block found).\n" << RESET;
+        return;
+    }
+
+    Block* curr = chain.genesis;
+    while (curr != nullptr)
+    {
+        cout << CYAN << BOLD << "  [Block #" << curr->blockNumber << "]" << RESET
+             << " Time: " << curr->timestamp
+             << " | Diff: " << curr->difficulty
+             << " | Nonce: " << YELLOW << curr->nonce << RESET << "\n";
+        cout << "    Prev Hash  : " << curr->previousHash << "\n";
+        cout << "    Merkle Root: " << curr->merkleRoot << "\n";
+        cout << "    Block Hash : " << GREEN << curr->currentHash << RESET << "\n";
+        cout << "    Txs (" << curr->transactionCount << "):\n";
+
+        for (int i = 0; i < curr->transactionCount; i++)
+        {
+            const Transaction& t = curr->transactions[i];
+            cout << "      - " << t.transactionID
+                 << " [" << t.type << "] "
+                 << t.sender << " -> " << t.receiver
+                 << " | Event:" << t.eventID
+                 << " | Ticket:#" << t.ticketID
+                 << " | Amt:" << t.amount
+                 << " | Fee:" << t.fee
+                 << " | " << t.status << "\n";
+        }
+        cout << "\n";
+        curr = curr->next;
+    }
+}
+
+void tamperDemo()
+{
+    if (chain.genesis == nullptr)
+    {
+        cout << RED << "\n  Cannot run tamper demo: Blockchain is empty.\n" << RESET;
+        return;
+    }
+
+    int targetNum;
+    int attackChoice;
+
+    cout << RED << BOLD << "\n  --- TAMPER ATTACK DEMO ---\n" << RESET;
+    cout << "  Enter Block Number to tamper: ";
+    cin >> targetNum;
+
+    Block* target = chain.genesis;
+    while (target != nullptr && target->blockNumber != targetNum)
+    {
+        target = target->next;
+    }
+
+    if (target == nullptr)
+    {
+        cout << RED << "\n  Block #" << targetNum << " not found.\n" << RESET;
+        return;
+    }
+
+    cout << "  Choose tamper type:\n"
+         << "    1. Modify transaction amount/fee (without rehashing)\n"
+         << "    2. Corrupt previousHash link\n"
+         << "    3. Corrupt currentHash\n"
+         << "  Enter choice: ";
+    cin >> attackChoice;
+
+    if (attackChoice == 1)
+    {
+        if (target->transactionCount > 0)
+        {
+            target->transactions[0].amount += 5000.0;
+            cout << YELLOW << "\n  Tampered Block #" << targetNum << " tx[0] amount (+5000 PKR).\n" << RESET;
+        }
+        else
+        {
+            target->nonce += 1;
+            cout << YELLOW << "\n  Block #" << targetNum << " had 0 txs; altered nonce instead.\n" << RESET;
+        }
+    }
+    else if (attackChoice == 2)
+    {
+        target->previousHash = "0000TAMPERED_PREV_HASH_0000";
+        cout << YELLOW << "\n  Tampered Block #" << targetNum << " previousHash.\n" << RESET;
+    }
+    else if (attackChoice == 3)
+    {
+        target->currentHash = "FFFFTAMPERED_CURR_HASH_FFFF";
+        cout << YELLOW << "\n  Tampered Block #" << targetNum << " currentHash.\n" << RESET;
+    }
+    else
+    {
+        cout << RED << "\n  Invalid tamper option.\n" << RESET;
+        return;
+    }
+
+    cout << CYAN << "\n  Running verifyBlockchain() to detect tampering...\n" << RESET;
+    verifyBlockchain();
+}
+
+void displaySummaryReport()
+{
+    double avgMiningTime = (totalBlocksMined > 0) ? (totalMiningTime / totalBlocksMined) : 0.0;
+    double totalTicketSales = 0.0;
+
+    Block* curr = chain.genesis;
+    while (curr != nullptr)
+    {
+        for (int i = 0; i < curr->transactionCount; i++)
+        {
+            if (curr->transactions[i].type == "MINT" || curr->transactions[i].type == "RESALE")
+            {
+                totalTicketSales += curr->transactions[i].amount;
+            }
+        }
+        curr = curr->next;
+    }
+
+    cout << CYAN << BOLD << "\n  +================================================================+\n";
+    cout << "  |                SESSION ANALYTICS & SUMMARY REPORT              |\n";
+    cout << "  +================================================================+\n" << RESET;
+    cout << "    Total Blocks in Chain   : " << chain.blockCount << "\n";
+    cout << "    Blocks Mined (Session)  : " << GREEN << totalBlocksMined << RESET << "\n";
+    cout << "    Confirmed Transactions  : " << GREEN << totalTxConfirmed << RESET << "\n";
+    cout << "    Rejected Transactions   : " << RED << totalTxRejected << RESET << "\n";
+    cout << "    Pending in Mempool      : " << YELLOW << mempoolCount << RESET << "\n";
+    cout << "    Registered Wallets      : " << walletCount << "\n";
+    cout << "    Minted Tickets          : " << ticketCount << "\n";
+    cout << "    Ticket Sales Volume     : " << GREEN << totalTicketSales << " PKR" << RESET << "\n";
+    cout << "    Total Fees Collected    : " << YELLOW << totalFeesCollected << " PKR" << RESET << "\n";
+    cout << "    Total Hash Attempts     : " << totalHashAttempts << "\n";
+    cout << "    Avg Mining Time / Block : " << avgMiningTime << " sec\n";
+    cout << CYAN << "  +================================================================+\n" << RESET;
+}
+
+void saveBlockchain()
+{
+    const string filename = "ticketchain_ledger.txt";
+    ofstream out(filename.c_str());
+    if (!out.is_open())
+    {
+        cout << RED << "\n  Error: Unable to save '" << filename << "'.\n" << RESET;
+        return;
+    }
+
+    out << "META " << chain.blockCount << " " << chain.difficulty << " " << chain.miningReward << " "
+        << totalBlocksMined << " " << totalTxConfirmed << " " << totalTxRejected << " "
+        << totalHashAttempts << " " << totalMiningTime << " " << totalFeesCollected << "\n";
+
+    out << "WALLETS " << walletCount << "\n";
+    for (int i = 0; i < walletCount; i++)
+    {
+        out << wallets[i].walletID << " " << wallets[i].ownerName << " "
+            << wallets[i].privateKey << " " << wallets[i].publicKey << " "
+            << wallets[i].balance << " " << (wallets[i].isPoAOrganizer ? 1 : 0) << "\n";
+    }
+
+    out << "EVENTS " << eventCount << "\n";
+    for (int i = 0; i < eventCount; i++)
+    {
+        out << events[i].eventID << " " << events[i].eventName << " "
+            << events[i].basePrice << " " << events[i].totalSupply << " "
+            << events[i].mintedCount << " " << events[i].organizerID << "\n";
+    }
+
+    out << "TICKETS " << ticketCount << "\n";
+    for (int i = 0; i < ticketCount; i++)
+    {
+        out << tickets[i].ticketID << " " << tickets[i].eventID << " "
+            << tickets[i].ownerID << " " << tickets[i].originalPrice << " "
+            << tickets[i].state << " " << tickets[i].qrPassSeal << "\n";
+    }
+
+    out << "MEMPOOL " << mempoolCount << "\n";
+    for (int i = 0; i < mempoolCount; i++)
+    {
+        const Transaction& t = mempool[i];
+        out << t.transactionID << " " << t.type << " " << t.sender << " " << t.receiver << " "
+            << t.eventID << " " << t.ticketID << " " << t.amount << " " << t.fee << " "
+            << t.timestamp << " " << t.signature << " " << t.status << "\n";
+    }
+
+    int actualBlocks = 0;
+    Block* counter = chain.genesis;
+    while (counter != nullptr)
+    {
+        actualBlocks++;
+        counter = counter->next;
+    }
+
+    out << "BLOCKS " << actualBlocks << "\n";
+    Block* curr = chain.genesis;
+    while (curr != nullptr)
+    {
+        out << "BLOCK " << curr->blockNumber << " " << curr->timestamp << " "
+            << curr->previousHash << " " << curr->currentHash << " " << curr->merkleRoot << " "
+            << curr->nonce << " " << curr->difficulty << " " << curr->transactionCount << "\n";
+
+        for (int i = 0; i < curr->transactionCount; i++)
+        {
+            const Transaction& t = curr->transactions[i];
+            out << "TX " << t.transactionID << " " << t.type << " " << t.sender << " " << t.receiver << " "
+                << t.eventID << " " << t.ticketID << " " << t.amount << " " << t.fee << " "
+                << t.timestamp << " " << t.signature << " " << t.status << "\n";
+        }
+        curr = curr->next;
+    }
+
+    out.close();
+    cout << GREEN << "\n  Blockchain & state saved to '" << filename << "'.\n" << RESET;
+}
+
+void loadBlockchain()
+{
+    const string filename = "ticketchain_ledger.txt";
+    ifstream in(filename.c_str());
+    if (!in.is_open())
+    {
+        return;
+    }
+
+    string tag;
+    int savedBlockCount = 0;
+    int savedDiff = 3;
+    double savedReward = 50.0;
+
+    if (!(in >> tag) || tag != "META")
+    {
+        cout << RED << "\n  Warning: Ledger file header invalid; starting fresh.\n" << RESET;
+        return;
+    }
+
+    if (!(in >> savedBlockCount >> savedDiff >> savedReward
+            >> totalBlocksMined >> totalTxConfirmed >> totalTxRejected
+            >> totalHashAttempts >> totalMiningTime >> totalFeesCollected))
+    {
+        cout << RED << "\n  Warning: Corrupted metadata in ledger file.\n" << RESET;
+        return;
+    }
+
+    chain.difficulty = savedDiff;
+    chain.miningReward = savedReward;
+
+    if (!(in >> tag) || tag != "WALLETS" || !(in >> walletCount) || walletCount < 0 || walletCount > MAX_WALLETS)
+    {
+        walletCount = 0;
+        return;
+    }
+    for (int i = 0; i < walletCount; i++)
+    {
+        int orgFlag = 0;
+        in >> wallets[i].walletID >> wallets[i].ownerName
+           >> wallets[i].privateKey >> wallets[i].publicKey
+           >> wallets[i].balance >> orgFlag;
+        wallets[i].isPoAOrganizer = (orgFlag != 0);
+    }
+
+    if (!(in >> tag) || tag != "EVENTS" || !(in >> eventCount) || eventCount < 0 || eventCount > MAX_EVENTS)
+    {
+        eventCount = 0;
+        return;
+    }
+    for (int i = 0; i < eventCount; i++)
+    {
+        in >> events[i].eventID >> events[i].eventName
+           >> events[i].basePrice >> events[i].totalSupply
+           >> events[i].mintedCount >> events[i].organizerID;
+    }
+
+    if (!(in >> tag) || tag != "TICKETS" || !(in >> ticketCount) || ticketCount < 0 || ticketCount > MAX_TICKETS)
+    {
+        ticketCount = 0;
+        return;
+    }
+    for (int i = 0; i < ticketCount; i++)
+    {
+        in >> tickets[i].ticketID >> tickets[i].eventID
+           >> tickets[i].ownerID >> tickets[i].originalPrice
+           >> tickets[i].state >> tickets[i].qrPassSeal;
+    }
+
+    if (!(in >> tag) || tag != "MEMPOOL" || !(in >> mempoolCount) || mempoolCount < 0 || mempoolCount > MAX_TRANSACTIONS)
+    {
+        mempoolCount = 0;
+        return;
+    }
+    for (int i = 0; i < mempoolCount; i++)
+    {
+        Transaction& t = mempool[i];
+        in >> t.transactionID >> t.type >> t.sender >> t.receiver
+           >> t.eventID >> t.ticketID >> t.amount >> t.fee
+           >> t.timestamp >> t.signature >> t.status;
+    }
+
+    int bCount = 0;
+    if (!(in >> tag) || tag != "BLOCKS" || !(in >> bCount) || bCount < 0)
+    {
+        return;
+    }
+
+    freeBlockchain();
+    for (int b = 0; b < bCount; b++)
+    {
+        string bTag;
+        if (!(in >> bTag) || bTag != "BLOCK") break;
+
+        Block* node = new Block();
+        node->next = nullptr;
+        node->transactionCount = 0;
+
+        if (!(in >> node->blockNumber >> node->timestamp
+                >> node->previousHash >> node->currentHash >> node->merkleRoot
+                >> node->nonce >> node->difficulty >> node->transactionCount))
+        {
+            delete node;
+            break;
+        }
+
+        if (node->transactionCount < 0 || node->transactionCount > MAX_TX_PER_BLOCK)
+        {
+            delete node;
+            break;
+        }
+
+        for (int tIdx = 0; tIdx < node->transactionCount; tIdx++)
+        {
+            string txTag;
+            Transaction& t = node->transactions[tIdx];
+            if (!(in >> txTag) || txTag != "TX"
+                || !(in >> t.transactionID >> t.type >> t.sender >> t.receiver
+                        >> t.eventID >> t.ticketID >> t.amount >> t.fee
+                        >> t.timestamp >> t.signature >> t.status))
+            {
+                node->transactionCount = tIdx;
+                break;
+            }
+        }
+
+        if (chain.genesis == nullptr)
+        {
+            chain.genesis = node;
+            chain.latest = node;
+        }
+        else
+        {
+            chain.latest->next = node;
+            chain.latest = node;
+        }
+        chain.blockCount++;
+    }
+
+    if (chain.blockCount == 0)
+    {
+        chain.blockCount = savedBlockCount;
+    }
+
+    in.close();
+    cout << GREEN << "\n  Loaded saved ledger from '" << filename << "' (" << chain.blockCount << " blocks).\n" << RESET;
+}
