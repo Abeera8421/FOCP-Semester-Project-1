@@ -3,6 +3,7 @@
 #include <fstream>
 #include <cstdint>
 #include <ctime>
+#include <cstdlib>
 
 using namespace std;
 
@@ -128,6 +129,8 @@ double totalFeesCollected = 0.0;
 // Menu & Input Helper
 void showMenu();
 string readSafeText();
+void clearConsole();
+void pauseConsole();
 
 // [ABDULLAH] Verifier, Cryptography, Genesis & Merkle Root
 string calculateHash(string data);
@@ -176,8 +179,14 @@ int main()
         {
             cin.clear();
             cin.ignore(10000, '\n');
+            clearConsole();
+            cout << RED << "\n  Invalid input! Please enter a number from the menu.\n" << RESET;
+            pauseConsole();
+            clearConsole();
             continue;
         }
+        cin.ignore(10000, '\n');
+        clearConsole();
 
         switch (choice)
         {
@@ -201,6 +210,12 @@ int main()
                 break;
             default:
                 cout << RED << "\n  Invalid choice! Please select a valid option.\n" << RESET;
+        }
+
+        if (choice != 0)
+        {
+            pauseConsole();
+            clearConsole();
         }
 
     } while (choice != 0);
@@ -252,6 +267,29 @@ string readSafeText()
             text[i] = '_';
     }
     return text;
+}
+
+// Clears the terminal screen across Windows and POSIX terminals
+void clearConsole()
+{
+#ifdef _WIN32
+    system("cls");
+#else
+    cout << "\033[2J\033[H" << flush;
+#endif
+}
+
+// Pauses so the user can read output before refreshing back to the menu
+void pauseConsole()
+{
+#ifdef _WIN32
+    cout << CYAN << "\n  Press any key to continue..." << RESET << flush;
+    system("pause > nul");
+#else
+    cout << CYAN << "\n  Press Enter to continue..." << RESET << flush;
+    string line;
+    getline(cin, line);
+#endif
 }
 
 // =====================================================================
