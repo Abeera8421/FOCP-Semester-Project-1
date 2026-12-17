@@ -1,5 +1,21 @@
 # TicketChain — Blockchain Ticketing System
 
+## Build & Run
+
+Compile with `g++` (C++17):
+
+```powershell
+g++ -Wall -Wextra -std=c++17 main.cpp state.cpp ui.cpp crypto.cpp tickets.cpp transactions.cpp blockchain.cpp persistence.cpp -o ticketchain.exe
+```
+
+Run the application:
+
+```powershell
+.\ticketchain.exe
+```
+
+---
+
 **NUST SEECS 2026 (BESE-26) | FOCP Semester Project 1**
 
 TicketChain is a procedural C++ console blockchain application designed to secure event tickets against counterfeiting, scalping, and double-entry. It combines a singly-linked Proof-of-Work (PoW) ledger, a custom 64-bit ARX hash function, Merkle root verification, deterministic wallet key derivation, Proof-of-Authority (PoA) event creation, and file-based persistence.
@@ -15,7 +31,15 @@ TicketChain is a procedural C++ console blockchain application designed to secur
 
 ```text
 FOCP-Semester-Project-1/
-├── main.cpp               # Complete TicketChain implementation
+├── main.cpp               # Application entry point & interactive menu loop
+├── types.h                # Shared constants, ANSI colors, 6 core structs & extern globals
+├── state.cpp              # Global state & session statistics definitions
+├── ui.h / ui.cpp          # CLI menu & cross-platform console/input helpers
+├── crypto.h / crypto.cpp  # 64-bit ARX hash, signing, Merkle root & avalanche demo
+├── tickets.h / tickets.cpp# Wallets, PoA events, QR passes & lookup helpers
+├── transactions.h / .cpp  # Transaction creation, smart rules, mempool & PoW mining
+├── blockchain.h / .cpp    # Genesis, verification, explorer, tamper demo & summary report
+├── persistence.h / .cpp   # File-based state & blockchain save/load
 ├── ticketchain_data.txt   # Auto-generated persistence file (created on save/exit)
 ├── README.md              # Project documentation
 └── LICENSE                # Repository license
@@ -25,7 +49,7 @@ FOCP-Semester-Project-1/
 
 ## Code Structure & Data Models
 
-All logic resides in `main.cpp` and is organized around **6 core `struct` definitions**, fixed-capacity global arrays, and a singly-linked `Block` chain.
+The codebase is modularized into separate header (`.h`) and source (`.cpp`) files by responsibility, organized around **6 core `struct` definitions**, fixed-capacity global arrays, and a singly-linked `Block` chain.
 
 ### System Limits & Constants
 | Constant | Value | Purpose |
@@ -93,19 +117,3 @@ All logic resides in `main.cpp` and is organized around **6 core `struct` defini
 | `displaySummaryReport()` | Displays session statistics: total blocks, blocks mined, confirmed/rejected transactions, pending mempool count, wallets/events/tickets count, total fees collected, PoW hash attempts, total mining time, and average hashrate (H/s). |
 | `saveBlockchain()` | Writes session statistics, wallets, events, tickets, mempool transactions, and every block (with its transactions) to `ticketchain_data.txt`. |
 | `loadBlockchain()` | Reads `ticketchain_data.txt` at startup (if present), frees the temporary genesis block, and reconstructs all arrays, counters, and the `Block` linked list. |
-
----
-
-## Build & Run
-
-Compile with `g++` (C++17):
-
-```powershell
-g++ -Wall -Wextra -std=c++17 main.cpp -o ticketchain.exe
-```
-
-Run the application:
-
-```powershell
-.\ticketchain.exe
-```
