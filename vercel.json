@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://ticketchain-api.abdullahanwar.tech/api/:path*"
+      "destination": "https://ticketchain.abdullahanwar.tech/api/:path*"
     }
   ]
 }
