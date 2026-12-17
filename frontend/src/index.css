@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+  }
+
+  code, pre, .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+}
+
+/* Custom sleek scrollbars for horizontal chain explorer */
+.chain-scroll::-webkit-scrollbar {
+  height: 8px;
+}
+.chain-scroll::-webkit-scrollbar-track {
+  background: #090d16;
+  border-radius: 9999px;
+}
+.chain-scroll::-webkit-scrollbar-thumb {
+  background: #1e293b;
+  border-radius: 9999px;
+}
+.chain-scroll::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}

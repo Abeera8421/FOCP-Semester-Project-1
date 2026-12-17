@@ -5,7 +5,7 @@
 Compile with `g++` (C++17):
 
 ```powershell
-g++ -Wall -Wextra -std=c++17 main.cpp state.cpp ui.cpp crypto.cpp tickets.cpp transactions.cpp blockchain.cpp persistence.cpp -o ticketchain.exe
+g++ -Wall -Wextra -std=c++17 -Iinclude src/main.cpp src/state.cpp src/ui.cpp src/crypto.cpp src/tickets.cpp src/transactions.cpp src/blockchain.cpp src/persistence.cpp -o ticketchain.exe
 ```
 
 Run the application:
@@ -31,15 +31,23 @@ TicketChain is a procedural C++ console blockchain application designed to secur
 
 ```text
 FOCP-Semester-Project-1/
-├── main.cpp               # Application entry point & interactive menu loop
-├── types.h                # Shared constants, ANSI colors, 6 core structs & extern globals
-├── state.cpp              # Global state & session statistics definitions
-├── ui.h / ui.cpp          # CLI menu & cross-platform console/input helpers
-├── crypto.h / crypto.cpp  # 64-bit ARX hash, signing, Merkle root & avalanche demo
-├── tickets.h / tickets.cpp# Wallets, PoA events, QR passes & lookup helpers
-├── transactions.h / .cpp  # Transaction creation, smart rules, mempool & PoW mining
-├── blockchain.h / .cpp    # Genesis, verification, explorer, tamper demo & summary report
-├── persistence.h / .cpp   # File-based state & blockchain save/load
+├── include/               # Header files (.h)
+│   ├── types.h            # Shared constants, ANSI colors, 6 core structs & extern globals
+│   ├── ui.h               # CLI menu & console/input helper declarations
+│   ├── crypto.h           # 64-bit ARX hash, signing, Merkle root & avalanche demo
+│   ├── tickets.h          # Wallets, PoA events, QR passes & lookup helpers
+│   ├── transactions.h     # Transaction creation, smart rules, mempool & PoW mining
+│   ├── blockchain.h       # Genesis, verification, explorer, tamper demo & summary report
+│   └── persistence.h      # File-based state & blockchain save/load
+├── src/                   # Source files (.cpp)
+│   ├── main.cpp           # Application entry point & interactive menu loop
+│   ├── state.cpp          # Global state & session statistics definitions
+│   ├── ui.cpp             # CLI menu & cross-platform console/input helpers
+│   ├── crypto.cpp         # 64-bit ARX hash, signing, Merkle root & avalanche demo
+│   ├── tickets.cpp        # Wallets, PoA events, QR passes & display helpers
+│   ├── transactions.cpp   # Transaction creation, smart rules, mempool & PoW mining
+│   ├── blockchain.cpp     # Genesis, verification, explorer, tamper demo & summary report
+│   └── persistence.cpp    # File-based state & blockchain save/load
 ├── ticketchain_data.txt   # Auto-generated persistence file (created on save/exit)
 ├── README.md              # Project documentation
 └── LICENSE                # Repository license

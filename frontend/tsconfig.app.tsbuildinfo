@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/api/client.ts","./src/components/blockdrawer.tsx","./src/components/qrmodal.tsx","./src/components/toast.tsx","./src/pages/eventspage.tsx","./src/pages/mempoolpage.tsx","./src/pages/overviewpage.tsx","./src/pages/ticketspage.tsx","./src/pages/verifypage.tsx","./src/pages/walletspage.tsx"],"version":"5.9.3"}
