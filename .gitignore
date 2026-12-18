@@ -69,3 +69,5 @@ Testing/
 
 
 ./node_modules/
+.vercel
+.env*
