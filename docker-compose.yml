@@ -1,0 +1,21 @@
+services:
+  ticketchain-api:
+    build: .
+    container_name: ticketchain-api
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      - PORT=8080
+      - TICKETCHAIN_DATA_FILE=/app/data/ticketchain_data.txt
+      - CORS_ORIGIN=*
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./data:/app/data
+    networks:
+      - dns_net
+
+networks:
+  dns_net:
+    external: true
+    name: dnsresolver_default
