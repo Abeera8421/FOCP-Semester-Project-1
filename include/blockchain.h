@@ -33,6 +33,8 @@ void verifyBlockchain();
 void freeBlockchain();
 void displayBlockchain();
 void tamperDemo();
+void manualTamperBlock();
+void restoreTamperedBlock();
 void displaySummaryReport();
 
 #endif // BLOCKCHAIN_H

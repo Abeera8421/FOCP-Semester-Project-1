@@ -8,7 +8,28 @@
 
 using namespace std;
 
-// Initialize Blockchain with Block #0 (Genesis Block)
+// Backup variables used by Option 13 (Manual Tamper) and Option 14 (Restore Block)
+int tamperedBlockNum    = -1;
+int tamperedTxIndex     = -1;
+string originalReceiver = "";
+double originalAmount   = 0.0;
+
+// Walks the singly-linked list to find a Block node by its blockNumber
+static Block* findBlockByNumber(int blockNum)
+{
+    Block* curr = chain.genesis;
+    while (curr != nullptr)
+    {
+        if (curr->blockNumber == blockNum)
+            return curr;
+        curr = curr->next;
+    }
+    return nullptr;
+}
+
+// ---------------- GENESIS BLOCK & MEMORY CLEANUP ----------------
+
+// Creates and mines Block #0 (Genesis Block) to anchor the blockchain
 void initGenesisBlock()
 {
     chain.genesis      = nullptr;
@@ -33,6 +54,7 @@ void initGenesisBlock()
 
     genesisBlock->merkleRoot = calculateMerkleRoot(genesisBlock->transactions, genesisBlock->transactionCount);
 
+    // Solve initial Proof-of-Work for Genesis Block #0
     string targetZeros(genesisBlock->difficulty, '0');
     while (true)
     {
@@ -49,7 +71,25 @@ void initGenesisBlock()
     chain.blockCount = 1;
 }
 
-// Verify full blockchain integrity (6-point check per block)
+// Frees all heap-allocated Block nodes in the linked list to prevent memory leaks
+void freeBlockchain()
+{
+    Block* curr = chain.genesis;
+    while (curr != nullptr)
+    {
+        Block* nextNode = curr->next;
+        delete curr;
+        curr = nextNode;
+    }
+    chain.genesis    = nullptr;
+    chain.latest     = nullptr;
+    chain.blockCount = 0;
+}
+
+// ---------------- 6-POINT INTEGRITY VERIFIER ----------------
+
+// Audits every block across 6 security checks: index sequence, previousHash link,
+// Merkle root recalculation, block header hash, PoW difficulty, and signatures.
 VerifyResult verifyBlockchainCore()
 {
     VerifyResult res{false, false, 0, {}};
@@ -66,22 +106,19 @@ VerifyResult verifyBlockchainCore()
     while (curr != nullptr)
     {
         BlockCheckResult check;
-        check.blockNumber     = curr->blockNumber;
-        check.hash            = curr->currentHash;
-        check.numberValid     = (curr->blockNumber == expectedIndex);
-        check.prevHashValid   = (prev == nullptr) || (curr->previousHash == prev->currentHash);
-
-        string expectedMerkle = calculateMerkleRoot(curr->transactions, curr->transactionCount);
-        check.merkleValid     = (curr->merkleRoot == expectedMerkle);
+        check.blockNumber   = curr->blockNumber;
+        check.hash          = curr->currentHash;
+        check.numberValid   = (curr->blockNumber == expectedIndex);
+        check.prevHashValid = (prev == nullptr) || (curr->previousHash == prev->currentHash);
+        check.merkleValid   = (curr->merkleRoot == calculateMerkleRoot(curr->transactions, curr->transactionCount));
 
         string header = to_string(curr->blockNumber) + "|" + to_string(curr->timestamp) + "|" +
                         curr->previousHash + "|" + curr->merkleRoot + "|" + to_string(curr->nonce);
-        string expectedHash   = calculateHash(header);
-        check.hashValid       = (curr->currentHash == expectedHash);
+        check.hashValid = (curr->currentHash == calculateHash(header));
 
         string targetZeros(curr->difficulty, '0');
-        check.powValid        = (curr->currentHash.size() >= static_cast<size_t>(curr->difficulty) &&
-                                 curr->currentHash.substr(0, curr->difficulty) == targetZeros);
+        check.powValid = (curr->currentHash.size() >= static_cast<size_t>(curr->difficulty) &&
+                          curr->currentHash.substr(0, curr->difficulty) == targetZeros);
 
         check.signaturesValid = true;
         for (int i = 0; i < curr->transactionCount; i++)
@@ -130,15 +167,9 @@ void verifyBlockchain()
     for (const BlockCheckResult& b : res.blocks)
     {
         if (b.valid)
-        {
-            cout << GREEN << "  [VALID]   " << RESET << "Block #" << b.blockNumber
-                 << " | Hash: " << CYAN << b.hash << RESET << "\n";
-        }
+            cout << GREEN << "  [VALID]   " << RESET << "Block #" << b.blockNumber << " | Hash: " << CYAN << b.hash << RESET << "\n";
         else
-        {
-            cout << RED << BOLD << "  [INVALID] " << RESET << "Block #" << b.blockNumber
-                 << " | Reason: " << RED << b.reason << RESET << "\n";
-        }
+            cout << RED << BOLD << "  [INVALID] " << RESET << "Block #" << b.blockNumber << " | Reason: " << RED << b.reason << RESET << "\n";
     }
 
     cout << "\n";
@@ -148,36 +179,24 @@ void verifyBlockchain()
         cout << RED << BOLD << "  Result: ALERT! Blockchain integrity is COMPROMISED!\n" << RESET;
 }
 
-// Free all dynamically allocated Block nodes
-void freeBlockchain()
-{
-    Block* curr = chain.genesis;
-    while (curr != nullptr)
-    {
-        Block* nextNode = curr->next;
-        delete curr;
-        curr = nextNode;
-    }
-    chain.genesis    = nullptr;
-    chain.latest     = nullptr;
-    chain.blockCount = 0;
-}
+// ---------------- EXPLORER, TAMPER SUITE & ANALYTICS ----------------
 
-// Display Full Blockchain Explorer
+// Traverses the linked list from Genesis to latest block and prints full details
 void displayBlockchain()
 {
     cout << CYAN << BOLD << "\n  ================ BLOCKCHAIN EXPLORER (" << chain.blockCount << " Blocks) ================\n" << RESET;
     Block* curr = chain.genesis;
+
     while (curr != nullptr)
     {
         cout << "\n  " << GREEN << BOLD << "[ BLOCK #" << curr->blockNumber << " ]" << RESET
              << " | Timestamp: " << curr->timestamp
              << " | Nonce: " << curr->nonce
-             << " | Difficulty: " << curr->difficulty << "\n";
-        cout << "    Prev Hash   : " << curr->previousHash << "\n";
-        cout << "    Merkle Root : " << YELLOW << curr->merkleRoot << RESET << "\n";
-        cout << "    Block Hash  : " << CYAN << curr->currentHash << RESET << "\n";
-        cout << "    Transactions (" << curr->transactionCount << "):\n";
+             << " | Difficulty: " << curr->difficulty << "\n"
+             << "    Prev Hash   : " << curr->previousHash << "\n"
+             << "    Merkle Root : " << YELLOW << curr->merkleRoot << RESET << "\n"
+             << "    Block Hash  : " << CYAN << curr->currentHash << RESET << "\n"
+             << "    Transactions (" << curr->transactionCount << "):\n";
 
         for (int i = 0; i < curr->transactionCount; i++)
         {
@@ -194,27 +213,26 @@ void displayBlockchain()
     cout << CYAN << BOLD << "\n  ====================================================================\n" << RESET;
 }
 
-// Demonstrate Tamper Attack & Detection (Non-destructive: restores data after demo)
+// Option 10: Automatic tamper demonstration that detects fraud and auto-restores
 void tamperDemo()
 {
-    cout << RED << BOLD << "\n  --- TAMPER ATTACK & IMMUTABILITY DEMO ---\n\n" << RESET;
+    cout << RED << BOLD << "\n  --- AUTOMATIC TAMPER ATTACK & IMMUTABILITY DEMO ---\n\n" << RESET;
     if (chain.genesis == nullptr)
     {
         cout << RED << "  Blockchain is empty.\n" << RESET;
         return;
     }
 
-    // Prefer tampering a mined block if available; otherwise tamper Genesis
     Block* targetBlock = (chain.genesis->next != nullptr) ? chain.genesis->next : chain.genesis;
     int txIdx = (targetBlock->transactionCount > 1) ? 1 : 0;
 
-    double originalAmount = targetBlock->transactions[txIdx].amount;
-    string originalReceiver = targetBlock->transactions[txIdx].receiver;
+    double savedAmount   = targetBlock->transactions[txIdx].amount;
+    string savedReceiver = targetBlock->transactions[txIdx].receiver;
 
     cout << YELLOW << "  [1] Injecting tamper into Block #" << targetBlock->blockNumber
-         << ", Transaction " << targetBlock->transactions[txIdx].transactionID << "...\n" << RESET;
-    cout << "      Changing receiver '" << originalReceiver << "' -> 'ATTACKER_WALLET' and amount "
-         << originalAmount << " -> 999999.0 PKR\n";
+         << ", Transaction " << targetBlock->transactions[txIdx].transactionID << "...\n" << RESET
+         << "      Changing receiver '" << savedReceiver << "' -> 'ATTACKER_WALLET' and amount "
+         << savedAmount << " -> 999999.0 PKR\n";
 
     targetBlock->transactions[txIdx].receiver = "ATTACKER_WALLET";
     targetBlock->transactions[txIdx].amount   = 999999.0;
@@ -222,30 +240,131 @@ void tamperDemo()
     cout << YELLOW << "\n  [2] Running Blockchain Verifier on tampered ledger...\n" << RESET;
     verifyBlockchain();
 
-    // Restore original data so the live session remains intact
-    targetBlock->transactions[txIdx].receiver = originalReceiver;
-    targetBlock->transactions[txIdx].amount   = originalAmount;
-    cout << GREEN << "\n  [3] Tampered fields restored to original state for continued session.\n" << RESET;
+    // Restore original values so the live demo session stays intact
+    targetBlock->transactions[txIdx].receiver = savedReceiver;
+    targetBlock->transactions[txIdx].amount   = savedAmount;
+    cout << GREEN << "\n  [3] Tampered fields auto-restored for continued session.\n" << RESET;
 }
 
-// Display Session Summary & Performance Analytics
+// Option 13: Lets the user manually modify a transaction inside any block
+void manualTamperBlock()
+{
+    cout << RED << BOLD << "\n  --- MANUAL TAMPER BLOCK ---\n\n" << RESET;
+
+    if (tamperedBlockNum != -1)
+    {
+        cout << YELLOW << "  Block #" << tamperedBlockNum << " is already tampered! Run Option 14 first to restore it.\n" << RESET;
+        return;
+    }
+
+    int blockNum = 0;
+    cout << "  Enter Block Number to tamper (0 to " << (chain.blockCount - 1) << "): ";
+    if (!(cin >> blockNum))
+    {
+        cin.clear();
+        cin.ignore(10000, '\n');
+        cout << RED << "  Invalid Block Number.\n" << RESET;
+        return;
+    }
+
+    Block* targetBlock = findBlockByNumber(blockNum);
+    if (targetBlock == nullptr || targetBlock->transactionCount == 0)
+    {
+        cin.ignore(10000, '\n');
+        cout << RED << "  Block not found or has no transactions.\n" << RESET;
+        return;
+    }
+
+    cout << "\n  Transactions in Block #" << blockNum << ":\n";
+    for (int i = 0; i < targetBlock->transactionCount; i++)
+    {
+        cout << "    " << i << ". " << targetBlock->transactions[i].transactionID
+             << " | Receiver: " << targetBlock->transactions[i].receiver
+             << " | Amount: " << targetBlock->transactions[i].amount << " PKR\n";
+    }
+
+    int txIndex = 0;
+    cout << "\n  Enter Transaction Number to modify (0 to " << (targetBlock->transactionCount - 1) << "): ";
+    if (!(cin >> txIndex) || txIndex < 0 || txIndex >= targetBlock->transactionCount)
+    {
+        cin.clear();
+        cin.ignore(10000, '\n');
+        cout << RED << "  Invalid Transaction Number.\n" << RESET;
+        return;
+    }
+
+    string fakeReceiver;
+    double fakeAmount = 0.0;
+    cout << "  Enter Fake Receiver ID: ";
+    cin >> fakeReceiver;
+    cout << "  Enter Fake Amount (PKR): ";
+    if (!(cin >> fakeAmount))
+    {
+        cin.clear();
+        cin.ignore(10000, '\n');
+        cout << RED << "  Invalid Amount entered.\n" << RESET;
+        return;
+    }
+    cin.ignore(10000, '\n');
+
+    // Back up original fields so Option 14 can restore them cleanly
+    tamperedBlockNum = blockNum;
+    tamperedTxIndex  = txIndex;
+    originalReceiver = targetBlock->transactions[txIndex].receiver;
+    originalAmount   = targetBlock->transactions[txIndex].amount;
+
+    // Apply unauthorized modification
+    targetBlock->transactions[txIndex].receiver = fakeReceiver;
+    targetBlock->transactions[txIndex].amount   = fakeAmount;
+
+    cout << RED << BOLD << "\n  Block #" << blockNum << " has been tampered!\n" << RESET
+         << "  -> Run Option 9 (Verify Blockchain) to see the alert.\n"
+         << "  -> Run Option 14 (Restore Tampered Block) to fix it.\n";
+}
+
+// Option 14: Restores the backed-up transaction fields from Option 13
+void restoreTamperedBlock()
+{
+    cout << CYAN << BOLD << "\n  --- RESTORE TAMPERED BLOCK ---\n\n" << RESET;
+
+    if (tamperedBlockNum == -1)
+    {
+        cout << YELLOW << "  Nothing to restore—no block has been tampered.\n" << RESET;
+        return;
+    }
+
+    Block* targetBlock = findBlockByNumber(tamperedBlockNum);
+    if (targetBlock != nullptr)
+    {
+        targetBlock->transactions[tamperedTxIndex].receiver = originalReceiver;
+        targetBlock->transactions[tamperedTxIndex].amount   = originalAmount;
+    }
+
+    tamperedBlockNum = -1;
+    tamperedTxIndex  = -1;
+
+    cout << GREEN << BOLD << "  Success! Block restored to its original state.\n" << RESET
+         << "  -> Run Option 9 (Verify Blockchain) to confirm everything is VALID again.\n";
+}
+
+// Prints session-wide ledger, mining, and hashrate performance metrics
 void displaySummaryReport()
 {
-    cout << CYAN << BOLD << "\n  ================ TICKETCHAIN SUMMARY REPORT ================\n\n" << RESET;
-    cout << "    Total Blocks in Chain  : " << chain.blockCount << "\n";
-    cout << "    Blocks Mined (Session) : " << totalBlocksMined << "\n";
-    cout << "    Transactions Confirmed : " << GREEN << totalTxConfirmed << RESET << "\n";
-    cout << "    Transactions Rejected  : " << RED << totalTxRejected << RESET << "\n";
-    cout << "    Pending in Mempool     : " << YELLOW << mempoolCount << RESET << "\n";
-    cout << "    Registered Wallets     : " << walletCount << "\n";
-    cout << "    Live Events            : " << eventCount << "\n";
-    cout << "    Issued Tickets         : " << ticketCount << "\n";
-    cout << "    Total Fees Collected   : " << GREEN << totalFeesCollected << " PKR" << RESET << "\n";
-    cout << "    Total PoW Hash Attempts: " << totalHashAttempts << "\n";
-    cout << "    Total Mining Time      : " << totalMiningTime << " sec\n";
+    cout << CYAN << BOLD << "\n  ================ TICKETCHAIN SUMMARY REPORT ================\n\n" << RESET
+         << "    Total Blocks in Chain  : " << chain.blockCount << "\n"
+         << "    Blocks Mined (Session) : " << totalBlocksMined << "\n"
+         << "    Transactions Confirmed : " << GREEN << totalTxConfirmed << RESET << "\n"
+         << "    Transactions Rejected  : " << RED << totalTxRejected << RESET << "\n"
+         << "    Pending in Mempool     : " << YELLOW << mempoolCount << RESET << "\n"
+         << "    Registered Wallets     : " << walletCount << "\n"
+         << "    Live Events            : " << eventCount << "\n"
+         << "    Issued Tickets         : " << ticketCount << "\n"
+         << "    Total Fees Collected   : " << GREEN << totalFeesCollected << " PKR" << RESET << "\n"
+         << "    Total PoW Hash Attempts: " << totalHashAttempts << "\n"
+         << "    Total Mining Time      : " << totalMiningTime << " sec\n";
+
     if (totalMiningTime > 0.0)
-    {
         cout << "    Avg. Mining Hashrate   : " << (totalHashAttempts / totalMiningTime) << " H/s\n";
-    }
+
     cout << CYAN << BOLD << "\n  ============================================================\n" << RESET;
 }

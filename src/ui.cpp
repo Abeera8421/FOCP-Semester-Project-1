@@ -9,40 +9,62 @@
 
 using namespace std;
 
-// ---------------- MENU & SHARED INPUT HELPER ----------------
+// Extra ANSI colors for the ENTRYX menu theme
+static const string ORANGE = "\033[38;5;208m";
+static const string WHITE  = "\033[97m";
+static const string DIM    = "\033[90m";
 
-void showMenu()
+// Resets cin error flags and discards invalid input from the buffer
+static void clearBadInput()
 {
-    cout << "\n\n";
-    cout << CYAN << BOLD << "  +================================================================+\n";
-    cout << "  |             TICKETCHAIN  |  NUST SEECS 2026 (BESE-26)          |\n";
-    cout << "  +================================================================+\n" << RESET;
-    cout << "\n";
-    cout << CYAN << "    [ SETUP & PASSES ]\n" << RESET;
-    cout << "      1.  Create Wallet\n";
-    cout << "      2.  Display Wallets & Tickets\n";
-    cout << "      3.  Create Event (PoA Organizer)\n";
-    cout << "      7.  View Ticket QR Code\n";
-    cout << "\n";
-    cout << YELLOW << "    [ TRANSACTIONS & MINING ]\n" << RESET;
-    cout << "      4.  Create Ticket Transaction (Mint / Resale / Gate Check-In)\n";
-    cout << "      5.  View Mempool\n";
-    cout << "      6.  Mine Block (Proof-of-Work)\n";
-    cout << "\n";
-    cout << GREEN << "    [ LEDGER, SECURITY & FILE ]\n" << RESET;
-    cout << "      8.  Display Blockchain Explorer\n";
-    cout << "      9.  Verify Blockchain\n";
-    cout << "      10. Tamper Attack Demo\n";
-    cout << "      11. 64-bit ARX Avalanche Demo\n";
-    cout << "      12. Save Blockchain\n";
-    cout << "\n";
-    cout << RED << "      0.  Exit & Summary Report\n" << RESET;
-    cout << "\n";
-    cout << CYAN << "  +================================================================+\n" << RESET;
-    cout << "\n";
+    cin.clear();
+    cin.ignore(10000, '\n');
 }
 
-// Reads multi-word text safely and replaces spaces with '_' for clean file saving
+// ---------------- MENU & CONSOLE HELPERS ----------------
+
+// Displays the ENTRYX ASCII banner and grouped terminal menu
+void showMenu()
+{
+    cout << "\n";
+    cout << RED << BOLD;
+    cout << "    ███████╗ ███╗   ██╗ ████████╗ ██████╗  ██╗   ██╗ ██╗  ██╗\n";
+    cout << "    ██╔════╝ ████╗  ██║ ╚══██╔══╝ ██╔══██╗ ╚██╗ ██╔╝ ╚██╗██╔╝\n";
+    cout << ORANGE << BOLD;
+    cout << "    █████╗   ██╔██╗ ██║    ██║    ██████╔╝  ╚████╔╝   ╚███╔╝ \n";
+    cout << "    ██╔══╝   ██║╚██╗██║    ██║    ██╔══██╗   ╚██╔╝    ██╔██╗ \n";
+    cout << YELLOW << BOLD;
+    cout << "    ███████╗ ██║ ╚████║    ██║    ██║  ██║    ██║    ██╔╝ ██╗\n";
+    cout << "    ╚══════╝ ╚═╝  ╚═══╝    ╚═╝    ╚═╝  ╚═╝    ╚═╝    ╚═╝  ╚═╝\n\n" << RESET;
+
+    cout << ORANGE << BOLD << "  +==================================================================+\n"
+         << "  |   " << WHITE << BOLD << "ENTRYX  |  BLOCKCHAIN EVENT TICKETING  |  NUST SEECS (BESE-26)" << ORANGE << "   |\n"
+         << "  +==================================================================+\n\n" << RESET;
+
+    cout << CYAN << BOLD << "    [ 01 // SETUP & DIGITAL PASSES ]\n\n" << RESET
+         << WHITE << "      1.  " << RESET << "Create Wallet " << DIM << "(Student / PoA Organizer)\n" << RESET
+         << WHITE << "      2.  " << RESET << "Display Wallets, Events & Tickets\n"
+         << WHITE << "      3.  " << RESET << "Create Event " << DIM << "(PoA Organizer Only)\n" << RESET
+         << WHITE << "      7.  " << RESET << "View Ticket QR Pass " << DIM << "(64-Bit ARX Seal)\n\n" << RESET;
+
+    cout << ORANGE << BOLD << "    [ 02 // TRANSACTIONS & PROOF-OF-WORK MINING ]\n\n" << RESET
+         << WHITE << "      4.  " << RESET << "Create Ticket Transaction " << DIM << "(Mint / 1.2x Resale / Gate Check-In)\n" << RESET
+         << WHITE << "      5.  " << RESET << "View Waiting List " << DIM << "(Mempool)\n" << RESET
+         << WHITE << "      6.  " << RESET << "Mine Block " << DIM << "(Priority Fee Sort + PoW)\n\n" << RESET;
+
+    cout << GREEN << BOLD << "    [ 03 // LEDGER AUDITING, TAMPER & PERSISTENCE ]\n\n" << RESET
+         << WHITE << "      8.  " << RESET << "Display Blockchain Explorer\n"
+         << WHITE << "      9.  " << RESET << "Verify Blockchain Integrity " << DIM << "(6-Point Audit)\n" << RESET
+         << WHITE << "      10. " << RESET << "Tamper Attack Demo " << DIM << "(Auto Simulation)\n" << RESET
+         << WHITE << "      11. " << RESET << "64-Bit ARX Avalanche Demo\n"
+         << WHITE << "      12. " << RESET << "Save Blockchain to Disk\n"
+         << WHITE << "      13. " << RESET << "Manual Tamper Block\n"
+         << WHITE << "      14. " << RESET << "Restore Tampered Block\n\n"
+         << RED << BOLD << "      0.  Exit & Session Summary Report\n\n" << RESET
+         << ORANGE << BOLD << "  +==================================================================+\n\n" << RESET;
+}
+
+// Reads multi-word console input and replaces spaces with '_' for clean file I/O
 string readSafeText()
 {
     string text;
@@ -55,7 +77,7 @@ string readSafeText()
     return text;
 }
 
-// Clears the terminal screen across Windows and POSIX terminals
+// Clears the terminal screen across Windows and macOS/Linux
 void clearConsole()
 {
 #ifdef _WIN32
@@ -65,18 +87,18 @@ void clearConsole()
 #endif
 }
 
-// Pauses so the user can read output before refreshing back to the menu
+// Waits for user confirmation before returning to the main menu
 void pauseConsole()
 {
 #ifdef _WIN32
-    cout << CYAN << "\n  Press any key to continue..." << RESET << flush;
+    cout << ORANGE << "\n  Press any key to continue..." << RESET << flush;
     system("pause > nul");
 #else
     if (cin.fail())
         cin.clear();
     if (cin.rdbuf()->in_avail() > 0)
         cin.ignore(10000, '\n');
-    cout << CYAN << "\n  Press Enter to continue..." << RESET << flush;
+    cout << ORANGE << "\n  Press Enter to continue..." << RESET << flush;
     string line;
     getline(cin, line);
 #endif
@@ -84,82 +106,53 @@ void pauseConsole()
 
 // ---------------- INTERACTIVE CLI WRAPPERS ----------------
 
+// Option 1: Prompts for wallet details and calls createWalletCore()
 void createWallet()
 {
-    string walletID;
-    string ownerName;
+    string walletID, ownerName;
     double balance = 0.0;
-    int organizerChoice = 0;
+    int orgChoice = 0;
 
     cout << "\n  Enter new Wallet ID (e.g., W1): ";
     cin >> walletID;
-
     cout << "  Enter Owner Name: ";
     ownerName = readSafeText();
 
     cout << "  Enter Starting Balance (PKR): ";
-    if (!(cin >> balance))
-    {
-        cin.clear();
-        cin.ignore(10000, '\n');
-        cout << RED << "\n  Error: Invalid balance entered.\n" << RESET;
-        return;
-    }
+    if (!(cin >> balance)) { clearBadInput(); cout << RED << "\n  Error: Invalid balance.\n" << RESET; return; }
 
     cout << "  Is this wallet an approved Event Organizer? (1 = Yes, 0 = No): ";
-    if (!(cin >> organizerChoice))
-    {
-        cin.clear();
-        cin.ignore(10000, '\n');
-        cout << RED << "\n  Error: Invalid organizer choice entered.\n" << RESET;
-        return;
-    }
+    if (!(cin >> orgChoice)) { clearBadInput(); cout << RED << "\n  Error: Invalid choice.\n" << RESET; return; }
     cin.ignore(10000, '\n');
 
     Wallet created;
     string errMsg;
-    if (createWalletCore(walletID, ownerName, balance, (organizerChoice == 1), created, errMsg))
+    if (createWalletCore(walletID, ownerName, balance, (orgChoice == 1), created, errMsg))
     {
         cout << GREEN << "\n  Success! Wallet '" << created.walletID << "' created for "
-             << created.ownerName << " ("
-             << (created.isPoAOrganizer ? "Event Organizer" : "Student") << ").\n" << RESET;
+             << created.ownerName << " (" << (created.isPoAOrganizer ? "Event Organizer" : "Student") << ").\n" << RESET;
     }
     else
-    {
         cout << RED << "\n  Error: " << errMsg << "\n" << RESET;
-    }
 }
 
+// Option 3: Prompts for PoA event details and calls createEventCore()
 void createEvent()
 {
-    string organizerID;
-    string eventName;
+    string organizerID, eventName;
     double basePrice = 0.0;
     int totalSupply = 0;
 
     cout << "\n  Enter Organizer Wallet ID: ";
     cin >> organizerID;
-
     cout << "  Enter Event Name: ";
     eventName = readSafeText();
 
     cout << "  Enter Official Ticket Price (PKR): ";
-    if (!(cin >> basePrice))
-    {
-        cin.clear();
-        cin.ignore(10000, '\n');
-        cout << RED << "\n  Error: Invalid ticket price entered.\n" << RESET;
-        return;
-    }
+    if (!(cin >> basePrice)) { clearBadInput(); cout << RED << "\n  Error: Invalid price.\n" << RESET; return; }
 
     cout << "  Enter Total Number of Seats: ";
-    if (!(cin >> totalSupply))
-    {
-        cin.clear();
-        cin.ignore(10000, '\n');
-        cout << RED << "\n  Error: Invalid seat count entered.\n" << RESET;
-        return;
-    }
+    if (!(cin >> totalSupply)) { clearBadInput(); cout << RED << "\n  Error: Invalid seat count.\n" << RESET; return; }
     cin.ignore(10000, '\n');
 
     Event created;
@@ -170,80 +163,55 @@ void createEvent()
              << "') is now live at " << created.basePrice << " PKR per ticket.\n" << RESET;
     }
     else
-    {
         cout << RED << "\n  " << errMsg << "\n" << RESET;
-    }
 }
 
+// Option 7: Prompts for a Ticket ID and renders its ASCII QR Pass
 void generateTicketQR()
 {
     int ticketID = 0;
     cout << "\n  Enter Ticket ID to view QR Pass: ";
-    if (!(cin >> ticketID))
-    {
-        cin.clear();
-        cin.ignore(10000, '\n');
-        cout << RED << "\n  Error: Invalid Ticket ID entered.\n" << RESET;
-        return;
-    }
+    if (!(cin >> ticketID)) { clearBadInput(); cout << RED << "\n  Error: Invalid Ticket ID.\n" << RESET; return; }
     cin.ignore(10000, '\n');
     renderTicketQR(ticketID);
 }
 
+// Option 4: Prompts for MINT, RESALE, or CHECKIN details and submits to Mempool
 void createTransaction()
 {
-    int actionChoice = 0;
-    cout << CYAN << "\n  What would you like to do?\n" << RESET
+    int choice = 0;
+    cout << ORANGE << "\n  What would you like to do?\n" << RESET
          << "    1. Issue New Ticket (Organizer to Student)\n"
          << "    2. Resell Ticket (Student to Student - Max 1.2x price)\n"
          << "    3. Scan Ticket at Venue Gate (One-Time Entry)\n\n"
          << "  Enter choice: ";
-    if (!(cin >> actionChoice))
-    {
-        cin.clear();
-        cin.ignore(10000, '\n');
-        cout << RED << "\n  Invalid option selected.\n" << RESET;
-        return;
-    }
+    if (!(cin >> choice)) { clearBadInput(); cout << RED << "\n  Invalid option selected.\n" << RESET; return; }
 
-    string type;
-    string sender;
-    string receiver;
-    int eventID = 0;
-    int ticketID = 0;
-    double amount = 0.0;
-    double fee = 0.0;
+    string type, sender, receiver;
+    int eventID = 0, ticketID = 0;
+    double amount = 0.0, fee = 0.0;
 
-    if (actionChoice == 1)
+    if (choice == 1)
     {
         type = "MINT";
-        cout << "  Enter Organizer Wallet ID: ";
-        cin >> sender;
-        cout << "  Enter Student Buyer Wallet ID: ";
-        cin >> receiver;
-        cout << "  Enter Event ID: ";
-        cin >> eventID;
+        cout << "  Enter Organizer Wallet ID: "; cin >> sender;
+        cout << "  Enter Student Buyer Wallet ID: "; cin >> receiver;
+        cout << "  Enter Event ID: "; cin >> eventID;
     }
-    else if (actionChoice == 2)
+    else if (choice == 2)
     {
         type = "RESALE";
-        cout << "  Enter Current Owner Wallet ID: ";
-        cin >> sender;
-        cout << "  Enter New Buyer Wallet ID: ";
-        cin >> receiver;
-        cout << "  Enter Ticket ID to resell: ";
-        cin >> ticketID;
-        cout << "  Enter Resale Price (PKR): ";
-        cin >> amount;
+        cout << "  Enter Current Owner Wallet ID: "; cin >> sender;
+        cout << "  Enter New Buyer Wallet ID: "; cin >> receiver;
+        cout << "  Enter Ticket ID to resell: "; cin >> ticketID;
+        cout << "  Enter Resale Price (PKR): "; cin >> amount;
     }
-    else if (actionChoice == 3)
+    else if (choice == 3)
     {
-        type     = "CHECKIN";
+        type = "CHECKIN";
         receiver = "VENUE_GATE";
-        cout << "  Enter Ticket Owner Wallet ID: ";
-        cin >> sender;
-        cout << "  Enter Ticket ID being scanned: ";
-        cin >> ticketID;
+        cout << "  Enter Ticket Owner Wallet ID: "; cin >> sender;
+        cout << "  Enter Ticket ID being scanned: "; cin >> ticketID;
     }
     else
     {
@@ -253,28 +221,18 @@ void createTransaction()
     }
 
     cout << "  Enter Miner Fee (PKR): ";
-    if (!(cin >> fee))
-    {
-        cin.clear();
-        cin.ignore(10000, '\n');
-        cout << RED << "\n  Rejected: Invalid numeric value entered.\n" << RESET;
-        return;
-    }
+    if (!(cin >> fee)) { clearBadInput(); cout << RED << "\n  Rejected: Invalid numeric value.\n" << RESET; return; }
     cin.ignore(10000, '\n');
 
     Transaction created;
     string errMsg;
     if (createTransactionCore(type, sender, receiver, eventID, ticketID, amount, fee, created, errMsg))
-    {
-        cout << GREEN << "\n  Approved! Transaction " << created.transactionID
-             << " added to the waiting list (Mempool).\n" << RESET;
-    }
+        cout << GREEN << "\n  Approved! Transaction " << created.transactionID << " added to Mempool.\n" << RESET;
     else
-    {
         cout << RED << "\n  Rejected: " << errMsg << "\n" << RESET;
-    }
 }
 
+// Option 6: Prompts for Miner Wallet ID and triggers Proof-of-Work mining
 void mineBlock()
 {
     string minerID;
@@ -290,7 +248,5 @@ void mineBlock()
              << " | Nonce: " << res.block->nonce << "\n";
     }
     else
-    {
         cout << RED << "\n  Error: " << res.error << "\n" << RESET;
-    }
 }

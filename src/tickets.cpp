@@ -6,7 +6,8 @@
 
 using namespace std;
 
-// Helper to sanitize spaces for file persistence safety
+// Converts spaces to underscores ('_') so multi-word names save cleanly
+// into our space-delimited persistence file (ticketchain_data.txt).
 static string sanitizeToken(const string& input)
 {
     string cleaned = input;
@@ -18,7 +19,9 @@ static string sanitizeToken(const string& input)
     return cleaned;
 }
 
-// 1. Search Helpers (Return array index if found, or -1 if not found)
+// ---------------- LINEAR SEARCH HELPERS ----------------
+// Scan global arrays by ID and return the index if found, or -1 if missing.
+
 int findWallet(string walletID)
 {
     for (int i = 0; i < walletCount; i++)
@@ -49,7 +52,10 @@ int findTicket(int ticketID)
     return -1;
 }
 
-// 2. Create a Student or Event Organizer Wallet (Pure Core Logic)
+// ---------------- WALLETS & POA EVENTS ----------------
+
+// Registers a new Student or Proof-of-Authority (PoA) Organizer wallet
+// and generates a deterministic private/public key pair seeded with team CMS IDs.
 bool createWalletCore(const string& walletID,
                       const string& ownerName,
                       double balance,
@@ -59,19 +65,19 @@ bool createWalletCore(const string& walletID,
 {
     if (walletCount >= MAX_WALLETS)
     {
-        errMsg = "Cannot create wallet: Maximum wallet capacity reached.";
+        errMsg = "Maximum wallet capacity reached.";
         return false;
     }
 
-    string safeWalletID  = sanitizeToken(walletID);
-    string safeOwnerName = sanitizeToken(ownerName);
+    string safeID   = sanitizeToken(walletID);
+    string safeName = sanitizeToken(ownerName);
 
-    if (safeWalletID.empty() || safeOwnerName.empty())
+    if (safeID.empty() || safeName.empty())
     {
         errMsg = "Wallet ID and owner name are required.";
         return false;
     }
-    if (findWallet(safeWalletID) != -1)
+    if (findWallet(safeID) != -1)
     {
         errMsg = "That Wallet ID already exists.";
         return false;
@@ -82,24 +88,19 @@ bool createWalletCore(const string& walletID,
         return false;
     }
 
-    Wallet newWallet;
-    newWallet.walletID       = safeWalletID;
-    newWallet.ownerName      = safeOwnerName;
-    newWallet.balance        = balance;
-    newWallet.isPoAOrganizer = isOrganizer;
-
-    // Create private and public keys seeded with our team roll numbers
+    // Derive unique keys using the XOR combination of our 3 team CMS IDs
     uint64_t teamSeed = (CMS_ID_1 ^ CMS_ID_2 ^ CMS_ID_3);
-    newWallet.privateKey = 100000ULL + (walletCount + 1) * 7919ULL;
-    newWallet.publicKey  = (newWallet.privateKey * 2654435761ULL) ^ teamSeed;
+    uint64_t privKey  = 100000ULL + (walletCount + 1) * 7919ULL;
+    uint64_t pubKey   = (privKey * 2654435761ULL) ^ teamSeed;
 
-    wallets[walletCount] = newWallet;
-    walletCount++;
+    Wallet newWallet = { safeID, safeName, privKey, pubKey, balance, isOrganizer };
+    wallets[walletCount++] = newWallet;
     outWallet = newWallet;
     return true;
 }
 
-// 3. Create an Official Event (Pure Core Logic)
+// Creates a new campus event; enforces Proof-of-Authority (PoA) so only
+// approved Event Organizers (isPoAOrganizer == true) can host events.
 bool createEventCore(const string& organizerID,
                      const string& eventName,
                      double basePrice,
@@ -109,139 +110,105 @@ bool createEventCore(const string& organizerID,
 {
     if (eventCount >= MAX_EVENTS)
     {
-        errMsg = "Cannot create event: Maximum event limit reached.";
+        errMsg = "Maximum event limit reached.";
         return false;
     }
 
-    string safeOrganizerID = sanitizeToken(organizerID);
-    string safeEventName   = sanitizeToken(eventName);
+    string safeOrg   = sanitizeToken(organizerID);
+    string safeEvent = sanitizeToken(eventName);
 
-    int organizerIndex = findWallet(safeOrganizerID);
-    if (organizerIndex == -1 || !wallets[organizerIndex].isPoAOrganizer)
+    int orgIndex = findWallet(safeOrg);
+    if (orgIndex == -1 || !wallets[orgIndex].isPoAOrganizer)
     {
         errMsg = "Access Denied: Only approved Event Organizers can create events.";
         return false;
     }
-    if (safeEventName.empty())
+    if (safeEvent.empty() || basePrice <= 0 || totalSupply <= 0)
     {
-        errMsg = "Event name is required.";
-        return false;
-    }
-    if (basePrice <= 0 || totalSupply <= 0)
-    {
-        errMsg = "Ticket price and seat count must be greater than zero.";
+        errMsg = "Valid event name, price (> 0), and seats (> 0) are required.";
         return false;
     }
 
-    Event newEvent;
-    newEvent.eventID     = eventCount + 1;
-    newEvent.organizerID = safeOrganizerID;
-    newEvent.mintedCount = 0;
-    newEvent.eventName   = safeEventName;
-    newEvent.basePrice   = basePrice;
-    newEvent.totalSupply = totalSupply;
-
-    events[eventCount] = newEvent;
-    eventCount++;
+    Event newEvent = { eventCount + 1, safeEvent, basePrice, totalSupply, 0, safeOrg };
+    events[eventCount++] = newEvent;
     outEvent = newEvent;
     return true;
 }
 
-// 4. Display a Ticket's ASCII QR Code Pass
+// ---------------- ASCII QR PASS & OVERVIEW TABLES ----------------
+
+// Renders a Digital Event Pass with an 8x8 ASCII QR pattern generated directly
+// from the ticket's 16-character 64-bit ARX security seal.
 void renderTicketQR(int ticketID)
 {
-    int ticketIndex = findTicket(ticketID);
-    if (ticketIndex == -1)
+    int idx = findTicket(ticketID);
+    if (idx == -1)
     {
         cout << RED << "\n  Error: Ticket #" << ticketID << " does not exist.\n" << RESET;
         return;
     }
 
-    Ticket currentTicket = tickets[ticketIndex];
-    string stateColor = (currentTicket.state == "VALID") ? GREEN : RED;
+    Ticket t = tickets[idx];
+    string stateColor = (t.state == "VALID") ? GREEN : RED;
 
-    cout << "\n";
-    cout << CYAN << BOLD << "  +================================================+\n";
-    cout << "  |              DIGITAL EVENT PASS                |\n";
-    cout << "  +================================================+\n" << RESET;
-    cout << "\n";
-    cout << "    Ticket ID     : " << BOLD << "#" << currentTicket.ticketID << RESET
-         << " (Event #" << currentTicket.eventID << ")\n";
-    cout << "    Owner         : " << currentTicket.ownerID << "\n";
-    cout << "    Status        : " << stateColor << BOLD << currentTicket.state << RESET << "\n";
-    cout << "    Security Seal : " << YELLOW << currentTicket.qrPassSeal << RESET << "\n\n";
+    cout << CYAN << BOLD << "\n  +================================================+\n"
+         << "  |              DIGITAL EVENT PASS                |\n"
+         << "  +================================================+\n\n" << RESET;
+    cout << "    Ticket ID     : " << BOLD << "#" << t.ticketID << RESET << " (Event #" << t.eventID << ")\n"
+         << "    Owner         : " << t.ownerID << "\n"
+         << "    Status        : " << stateColor << BOLD << t.state << RESET << "\n"
+         << "    Security Seal : " << YELLOW << t.qrPassSeal << RESET << "\n\n";
 
-    // Draw an 8x8 visual QR code centered with clean indentation
+    // Map each character of the 16-char hash onto an 8x8 grid (even ASCII = '##', odd = '  ')
     cout << CYAN << "                  +----------------+\n" << RESET;
     for (int row = 0; row < 8; row++)
     {
         cout << CYAN << "                  |" << RESET;
         for (int col = 0; col < 8; col++)
         {
-            char letter = currentTicket.qrPassSeal[(row + col) % currentTicket.qrPassSeal.length()];
-            if (letter % 2 == 0)
-                cout << BOLD << "##" << RESET;
-            else
-                cout << "  ";
+            char ch = t.qrPassSeal[(row + col) % t.qrPassSeal.length()];
+            cout << (ch % 2 == 0 ? BOLD + string("##") + RESET : "  ");
         }
         cout << CYAN << "|\n" << RESET;
     }
-    cout << CYAN << "                  +----------------+\n\n";
+    cout << CYAN << "                  +----------------+\n\n" << RESET;
     cout << BOLD << "  +================================================+\n" << RESET;
 }
 
-// 5. Display All Registered Wallets, Events & Issued Tickets
+// Prints formatted tables of all registered wallets, live events, and issued tickets.
 void displayWalletsAndTickets()
 {
     cout << CYAN << BOLD << "\n  --- REGISTERED WALLETS (" << walletCount << ") ---\n\n" << RESET;
     if (walletCount == 0)
-    {
         cout << "    No wallets created yet.\n";
-    }
-    else
+    for (int i = 0; i < walletCount; i++)
     {
-        for (int i = 0; i < walletCount; i++)
-        {
-            cout << "    " << BOLD << wallets[i].walletID << RESET
-                 << " | Owner: " << wallets[i].ownerName
-                 << " | Role: " << (wallets[i].isPoAOrganizer ? CYAN + string("PoA Organizer") : string("Student")) << RESET
-                 << " | Balance: " << GREEN << wallets[i].balance << " PKR" << RESET
-                 << " | PubKey: " << wallets[i].publicKey << "\n";
-        }
+        cout << "    " << BOLD << wallets[i].walletID << RESET << " | Owner: " << wallets[i].ownerName
+             << " | Role: " << (wallets[i].isPoAOrganizer ? CYAN + string("PoA Organizer") : string("Student")) << RESET
+             << " | Balance: " << GREEN << wallets[i].balance << " PKR" << RESET
+             << " | PubKey: " << wallets[i].publicKey << "\n";
     }
 
     cout << CYAN << BOLD << "\n  --- LIVE EVENTS (" << eventCount << ") ---\n\n" << RESET;
     if (eventCount == 0)
-    {
         cout << "    No events created yet.\n";
-    }
-    else
+    for (int i = 0; i < eventCount; i++)
     {
-        for (int i = 0; i < eventCount; i++)
-        {
-            cout << "    Event #" << events[i].eventID << " | " << BOLD << events[i].eventName << RESET
-                 << " | Organizer: " << events[i].organizerID
-                 << " | Price: " << events[i].basePrice << " PKR"
-                 << " | Minted: " << events[i].mintedCount << "/" << events[i].totalSupply << "\n";
-        }
+        cout << "    Event #" << events[i].eventID << " | " << BOLD << events[i].eventName << RESET
+             << " | Organizer: " << events[i].organizerID
+             << " | Price: " << events[i].basePrice << " PKR"
+             << " | Minted: " << events[i].mintedCount << "/" << events[i].totalSupply << "\n";
     }
 
     cout << CYAN << BOLD << "\n  --- ISSUED TICKETS (" << ticketCount << ") ---\n\n" << RESET;
     if (ticketCount == 0)
-    {
         cout << "    No tickets minted yet.\n";
-    }
-    else
+    for (int i = 0; i < ticketCount; i++)
     {
-        for (int i = 0; i < ticketCount; i++)
-        {
-            string stateColor = (tickets[i].state == "VALID") ? GREEN : RED;
-            cout << "    Ticket #" << tickets[i].ticketID
-                 << " | Event #" << tickets[i].eventID
-                 << " | Owner: " << tickets[i].ownerID
-                 << " | Face Value: " << tickets[i].originalPrice << " PKR"
-                 << " | State: " << stateColor << BOLD << tickets[i].state << RESET
-                 << " | Seal: " << YELLOW << tickets[i].qrPassSeal << RESET << "\n";
-        }
+        string stateColor = (tickets[i].state == "VALID") ? GREEN : RED;
+        cout << "    Ticket #" << tickets[i].ticketID << " | Event #" << tickets[i].eventID
+             << " | Owner: " << tickets[i].ownerID << " | Face Value: " << tickets[i].originalPrice << " PKR"
+             << " | State: " << stateColor << BOLD << tickets[i].state << RESET
+             << " | Seal: " << YELLOW << tickets[i].qrPassSeal << RESET << "\n";
     }
 }

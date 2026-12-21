@@ -87,6 +87,8 @@ int main(int argc, char* argv[])
             case 10: tamperDemo(); break;
             case 11: avalancheDemo(); break;
             case 12: saveBlockchain(); break;
+            case 13: manualTamperBlock(); break;
+            case 14: restoreTamperedBlock(); break;
             case 0:
                 saveBlockchain();
                 displaySummaryReport();

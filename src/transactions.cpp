@@ -9,7 +9,10 @@
 
 using namespace std;
 
-// 1. Create a Ticket Action (Pure Core Logic: MINT, RESALE, CHECKIN)
+// ---------------- CREATE & SIGN TRANSACTION ----------------
+
+// Builds a MINT, RESALE, or CHECKIN transaction, signs it with the sender's
+// private key, validates all smart rules, and queues it in the Mempool.
 bool createTransactionCore(const string& type,
                            const string& sender,
                            const string& receiver,
@@ -22,58 +25,51 @@ bool createTransactionCore(const string& type,
 {
     if (mempoolCount >= MAX_TRANSACTIONS)
     {
-        errMsg = "Waiting list (Mempool) is full! Mine a block first.";
+        errMsg = "Mempool is full! Mine a block first.";
         return false;
     }
 
-    Transaction newTx;
-    newTx.type     = type;
-    newTx.sender   = sender;
-    newTx.receiver = receiver;
-    newTx.eventID  = eventID;
-    newTx.ticketID = ticketID;
-    newTx.amount   = amount;
-    newTx.fee      = fee;
+    Transaction newTx = { "", type, sender, receiver, eventID, ticketID, amount, fee, time(nullptr), "", "PENDING" };
 
     if (type == "MINT")
     {
-        int eventIndex = findEvent(newTx.eventID);
+        // Primary issuance always uses the event's official base price
+        int eventIndex = findEvent(eventID);
         if (eventIndex != -1)
             newTx.amount = events[eventIndex].basePrice;
+
+        // Auto-assign the next available Ticket ID starting from 1001
         if (newTx.ticketID <= 0)
         {
-            int nextTicketID = 1001 + ticketCount + mempoolCount;
-            while (findTicket(nextTicketID) != -1)
-                nextTicketID++;
-            newTx.ticketID = nextTicketID;
+            int nextID = 1001 + ticketCount + mempoolCount;
+            while (findTicket(nextID) != -1)
+                nextID++;
+            newTx.ticketID = nextID;
         }
     }
     else if (type == "CHECKIN")
     {
+        // Venue gate check-ins transfer no PKR (only the miner verification fee)
         newTx.receiver = "VENUE_GATE";
         newTx.amount   = 0.0;
     }
     else if (type != "RESALE")
     {
-        errMsg = "Invalid transaction type. Must be MINT, RESALE, or CHECKIN.";
+        errMsg = "Invalid type. Must be MINT, RESALE, or CHECKIN.";
         return false;
     }
 
     newTx.transactionID = "TX-" + to_string(totalTxConfirmed + totalTxRejected + mempoolCount + 1);
-    newTx.timestamp     = time(nullptr);
-    newTx.status        = "PENDING";
 
-    // Sign the transaction using the sender's private key
-    int senderIndex = findWallet(newTx.sender);
+    // Cryptographically sign the transaction using the sender's private key
+    int senderIndex = findWallet(sender);
     if (senderIndex != -1)
-    {
         newTx.signature = signTransaction(newTx, wallets[senderIndex].privateKey);
-    }
 
+    // Only add to the waiting list (Mempool) if all smart rules pass
     if (validateTransactionCore(newTx, errMsg))
     {
-        mempool[mempoolCount] = newTx;
-        mempoolCount++;
+        mempool[mempoolCount++] = newTx;
         outTx = newTx;
         return true;
     }
@@ -82,17 +78,20 @@ bool createTransactionCore(const string& type,
     return false;
 }
 
-// 2. Check Smart Rules (Organizer Permission, 1.2x Price Cap, One-Time Gate Entry)
+// ---------------- SMART RULES ENGINE ----------------
+
+// Enforces digital signature authenticity, PoA ticket issuance, the 1.2x
+// anti-scalping resale price cap, and one-time venue gate check-in.
 bool validateTransactionCore(Transaction& tx, string& errMsg)
 {
     int senderIndex = findWallet(tx.sender);
     if (senderIndex == -1 || tx.amount < 0 || tx.fee < 0 || !verifySignature(tx))
     {
-        errMsg = "Sender wallet not found, negative amount, or invalid signature.";
+        errMsg = "Invalid sender wallet, negative amount, or bad digital signature.";
         return false;
     }
 
-    // Rule 1: Issuing a brand-new ticket
+    // Rule 1 (MINT): Only PoA Organizers can issue tickets within seat capacity
     if (tx.type == "MINT")
     {
         int buyerIndex = findWallet(tx.receiver);
@@ -105,18 +104,18 @@ bool validateTransactionCore(Transaction& tx, string& errMsg)
         }
         if (buyerIndex == -1 || eventIndex == -1 || events[eventIndex].mintedCount >= events[eventIndex].totalSupply)
         {
-            errMsg = "Buyer wallet does not exist or the event is sold out.";
+            errMsg = "Buyer wallet not found or event is sold out.";
             return false;
         }
         if (wallets[buyerIndex].balance < tx.amount + tx.fee)
         {
-            errMsg = "Buyer does not have enough balance to pay for the ticket and fee.";
+            errMsg = "Buyer has insufficient PKR balance.";
             return false;
         }
         return true;
     }
 
-    // Rule 2: Reselling a ticket between students (Max 1.2x original price)
+    // Rule 2 (RESALE): Prevents ticket scalping by capping price at 1.2x face value
     if (tx.type == "RESALE")
     {
         int buyerIndex  = findWallet(tx.receiver);
@@ -124,47 +123,46 @@ bool validateTransactionCore(Transaction& tx, string& errMsg)
 
         if (buyerIndex == -1 || ticketIndex == -1 || tx.sender == tx.receiver)
         {
-            errMsg = "Invalid buyer, invalid ticket, or cannot sell a ticket to yourself.";
+            errMsg = "Invalid buyer, ticket not found, or self-transfer.";
             return false;
         }
         if (tickets[ticketIndex].ownerID != tx.sender || tickets[ticketIndex].state != "VALID")
         {
-            errMsg = "You do not own this ticket, or it has already been used.";
+            errMsg = "You do not own this ticket, or it is already USED.";
             return false;
         }
 
-        double maxAllowedPrice = tickets[ticketIndex].originalPrice * 1.20;
-        if (tx.amount > maxAllowedPrice)
+        double maxAllowed = tickets[ticketIndex].originalPrice * 1.20;
+        if (tx.amount > maxAllowed)
         {
-            errMsg = "Anti-Scalping Rule: Resale price cannot exceed 1.2x face value (" +
-                     to_string(maxAllowedPrice) + " PKR).";
+            errMsg = "Anti-Scalping Rule: Price exceeds 1.2x face value (" + to_string(maxAllowed) + " PKR).";
             return false;
         }
         if (wallets[buyerIndex].balance < tx.amount + tx.fee)
         {
-            errMsg = "Buyer does not have enough balance.";
+            errMsg = "Buyer has insufficient PKR balance.";
             return false;
         }
         return true;
     }
 
-    // Rule 3: Scanning a ticket at the venue gate (One-time entry)
+    // Rule 3 (CHECKIN): Prevents duplicate gate entry once a ticket is marked USED
     if (tx.type == "CHECKIN")
     {
         int ticketIndex = findTicket(tx.ticketID);
         if (ticketIndex == -1 || tickets[ticketIndex].ownerID != tx.sender)
         {
-            errMsg = "Ticket does not exist or belongs to someone else.";
+            errMsg = "Ticket not found or belongs to another wallet.";
             return false;
         }
         if (tickets[ticketIndex].state == "USED")
         {
-            errMsg = "Double-Entry Blocked: This ticket has ALREADY been scanned at the gate!";
+            errMsg = "Double-Entry Blocked: Ticket has ALREADY been scanned at the gate!";
             return false;
         }
         if (wallets[senderIndex].balance < tx.fee)
         {
-            errMsg = "Insufficient balance to pay the gate verification fee.";
+            errMsg = "Insufficient balance for gate verification fee.";
             return false;
         }
         return true;
@@ -185,7 +183,9 @@ bool validateTransaction(Transaction& tx)
     return true;
 }
 
-// 3. Show All Pending Transactions in the Waiting List (Mempool)
+// ---------------- MEMPOOL DISPLAY & PROOF-OF-WORK MINING ----------------
+
+// Lists all unconfirmed (PENDING) transactions waiting to be mined into a block.
 void displayMempool()
 {
     cout << YELLOW << BOLD << "\n  --- WAITING LIST / MEMPOOL (" << mempoolCount << " Pending) ---\n\n" << RESET;
@@ -205,7 +205,8 @@ void displayMempool()
     }
 }
 
-// 4. Mine a New Block (Pure Core Logic: Highest Fee First + Update Ownership & Balances)
+// Mines a new block: sorts Mempool by highest fee, executes ticket/balance updates,
+// solves the Proof-of-Work nonce puzzle, and links the Block* onto the chain.
 MineResult mineBlockCore(const string& minerID)
 {
     MineResult result{false, "", nullptr, 0, 0.0, 0, 0.0};
@@ -217,19 +218,17 @@ MineResult mineBlockCore(const string& minerID)
         return result;
     }
 
-    // Sort waiting list so transactions with the highest fee get mined first
+    // Step 1: Priority Fee Sort (Bubble sort so highest-fee transactions confirm first)
     for (int i = 0; i < mempoolCount - 1; i++)
     {
         for (int j = 0; j < mempoolCount - i - 1; j++)
         {
             if (mempool[j].fee < mempool[j + 1].fee)
-            {
                 swap(mempool[j], mempool[j + 1]);
-            }
         }
     }
 
-    // Create a new Block in dynamic memory
+    // Step 2: Dynamically allocate a new Block node on the heap
     Block* newBlock = new Block();
     newBlock->blockNumber      = chain.blockCount;
     newBlock->timestamp        = time(nullptr);
@@ -239,88 +238,79 @@ MineResult mineBlockCore(const string& minerID)
     newBlock->transactionCount = 0;
     newBlock->next             = nullptr;
 
-    // Give the miner their block mining reward (Coinbase transaction)
-    double rewardAmount = (chain.miningReward > 0) ? chain.miningReward : 50.0;
-    Transaction rewardTx = {
+    // Step 3: Insert Coinbase reward transaction paying the miner 50 PKR
+    double reward = (chain.miningReward > 0) ? chain.miningReward : 50.0;
+    newBlock->transactions[newBlock->transactionCount++] = {
         "TX-REWARD-" + to_string(newBlock->blockNumber), "COINBASE", "NETWORK", minerID,
-        0, 0, rewardAmount, 0.0, newBlock->timestamp, "MINING_REWARD", "CONFIRMED"
+        0, 0, reward, 0.0, newBlock->timestamp, "MINING_REWARD", "CONFIRMED"
     };
-    newBlock->transactions[newBlock->transactionCount++] = rewardTx;
-    wallets[minerIndex].balance += rewardAmount;
+    wallets[minerIndex].balance += reward;
 
-    // Process pending transactions and update balances/tickets
-    int packedCount = 0;
-    int processedFromMempool = 0;
+    // Step 4: Pack up to MAX_TX_PER_BLOCK transactions and apply state changes
+    int packedCount = 0, processed = 0;
     double collectedFees = 0.0;
 
     for (int i = 0; i < mempoolCount && newBlock->transactionCount < MAX_TX_PER_BLOCK; i++)
     {
-        processedFromMempool++;
-        Transaction currentTx = mempool[i];
+        processed++;
+        Transaction tx = mempool[i];
 
-        // Re-validate against updated state to prevent intra-block double-spending or overselling
+        // Re-check validity against live balances/supply to prevent intra-block double-spending
         string recheckErr;
-        if (!validateTransactionCore(currentTx, recheckErr))
+        if (!validateTransactionCore(tx, recheckErr))
         {
             totalTxRejected++;
             continue;
         }
 
-        int senderIndex = findWallet(currentTx.sender);
-        int buyerIndex  = findWallet(currentTx.receiver);
+        int senderIdx = findWallet(tx.sender);
+        int buyerIdx  = findWallet(tx.receiver);
 
-        if (currentTx.type == "MINT")
+        if (tx.type == "MINT")
         {
-            if (ticketCount >= MAX_TICKETS)
-            {
-                totalTxRejected++;
-                continue;
-            }
-            int eventIndex = findEvent(currentTx.eventID);
-            wallets[buyerIndex].balance  -= (currentTx.amount + currentTx.fee);
-            wallets[senderIndex].balance += currentTx.amount;
+            if (ticketCount >= MAX_TICKETS) { totalTxRejected++; continue; }
+            int eventIdx = findEvent(tx.eventID);
+            wallets[buyerIdx].balance  -= (tx.amount + tx.fee);
+            wallets[senderIdx].balance += tx.amount;
 
-            string newSeal = calculateHash(to_string(currentTx.ticketID) + currentTx.receiver);
-            tickets[ticketCount++] = {
-                currentTx.ticketID, currentTx.eventID, currentTx.receiver,
-                events[eventIndex].basePrice, "VALID", newSeal
-            };
-            events[eventIndex].mintedCount++;
+            // Bind initial QR security seal to ticketID + buyer wallet
+            string seal = calculateHash(to_string(tx.ticketID) + tx.receiver);
+            tickets[ticketCount++] = { tx.ticketID, tx.eventID, tx.receiver, events[eventIdx].basePrice, "VALID", seal };
+            events[eventIdx].mintedCount++;
         }
-        else if (currentTx.type == "RESALE")
+        else if (tx.type == "RESALE")
         {
-            int ticketIndex = findTicket(currentTx.ticketID);
-            wallets[buyerIndex].balance  -= (currentTx.amount + currentTx.fee);
-            wallets[senderIndex].balance += currentTx.amount;
+            int ticketIdx = findTicket(tx.ticketID);
+            wallets[buyerIdx].balance  -= (tx.amount + tx.fee);
+            wallets[senderIdx].balance += tx.amount;
 
-            tickets[ticketIndex].ownerID    = currentTx.receiver;
-            tickets[ticketIndex].qrPassSeal = calculateHash(to_string(currentTx.ticketID) + currentTx.receiver);
+            // Transfer ticket ownership & regenerate QR seal to invalidate old screenshots
+            tickets[ticketIdx].ownerID    = tx.receiver;
+            tickets[ticketIdx].qrPassSeal = calculateHash(to_string(tx.ticketID) + tx.receiver);
         }
-        else if (currentTx.type == "CHECKIN")
+        else if (tx.type == "CHECKIN")
         {
-            int ticketIndex = findTicket(currentTx.ticketID);
-            wallets[senderIndex].balance -= currentTx.fee;
-            tickets[ticketIndex].state    = "USED";
+            int ticketIdx = findTicket(tx.ticketID);
+            wallets[senderIdx].balance -= tx.fee;
+            tickets[ticketIdx].state    = "USED"; // Permanently mark pass as scanned
         }
 
-        collectedFees += currentTx.fee;
-        currentTx.status = "CONFIRMED";
-        newBlock->transactions[newBlock->transactionCount++] = currentTx;
+        collectedFees += tx.fee;
+        tx.status = "CONFIRMED";
+        newBlock->transactions[newBlock->transactionCount++] = tx;
         totalTxConfirmed++;
         packedCount++;
     }
 
     wallets[minerIndex].balance += collectedFees;
-    totalFeesCollected += collectedFees;
+    totalFeesCollected          += collectedFees;
 
-    // Remove processed (mined + skipped invalid) transactions from the waiting list
-    for (int i = processedFromMempool; i < mempoolCount; i++)
-    {
-        mempool[i - processedFromMempool] = mempool[i];
-    }
-    mempoolCount -= processedFromMempool;
+    // Remove processed transactions from the front of the Mempool array
+    for (int i = processed; i < mempoolCount; i++)
+        mempool[i - processed] = mempool[i];
+    mempoolCount -= processed;
 
-    // Calculate Merkle Root and solve Proof-of-Work puzzle
+    // Step 5: Compute Merkle Root and iterate nonce until hash starts with leading zeros ("000")
     newBlock->merkleRoot = calculateMerkleRoot(newBlock->transactions, newBlock->transactionCount);
     string targetZeros(newBlock->difficulty, '0');
     clock_t startTime = clock();
@@ -329,39 +319,30 @@ MineResult mineBlockCore(const string& minerID)
     while (true)
     {
         attempts++;
-        string blockHeader = to_string(newBlock->blockNumber) + "|" + to_string(newBlock->timestamp) + "|" +
-                             newBlock->previousHash + "|" + newBlock->merkleRoot + "|" + to_string(newBlock->nonce);
-        newBlock->currentHash = calculateHash(blockHeader);
+        string header = to_string(newBlock->blockNumber) + "|" + to_string(newBlock->timestamp) + "|" +
+                        newBlock->previousHash + "|" + newBlock->merkleRoot + "|" + to_string(newBlock->nonce);
+        newBlock->currentHash = calculateHash(header);
 
-        if (newBlock->currentHash == "TEMP_HASH" || newBlock->currentHash.substr(0, newBlock->difficulty) == targetZeros)
+        if (newBlock->currentHash.substr(0, newBlock->difficulty) == targetZeros)
             break;
-
         newBlock->nonce++;
     }
 
-    // Attach the new block to the end of the linked list
+    // Step 6: Append the mined block node to the end of the singly-linked list
     if (chain.genesis == nullptr)
-    {
-        chain.genesis = newBlock;
-        chain.latest  = newBlock;
-    }
+        chain.genesis = chain.latest = newBlock;
     else
     {
         chain.latest->next = newBlock;
         chain.latest       = newBlock;
     }
 
-    double elapsedSec = (double)(clock() - startTime) / CLOCKS_PER_SEC;
+    double elapsed = static_cast<double>(clock() - startTime) / CLOCKS_PER_SEC;
     chain.blockCount++;
     totalBlocksMined++;
     totalHashAttempts += attempts;
-    totalMiningTime   += elapsedSec;
+    totalMiningTime   += elapsed;
 
-    result.success        = true;
-    result.block          = newBlock;
-    result.packedCount    = packedCount;
-    result.collectedFees  = collectedFees;
-    result.attempts       = attempts;
-    result.elapsedSeconds = elapsedSec;
+    result = { true, "", newBlock, packedCount, collectedFees, attempts, elapsed };
     return result;
 }
