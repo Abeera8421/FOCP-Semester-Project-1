@@ -19,6 +19,8 @@ int main(int argc, char* argv[])
 {
     initGenesisBlock();
     loadData();
+    
+    // Server mode handling
 
     bool serverMode = false;
     int port = 8080;

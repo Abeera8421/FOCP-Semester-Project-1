@@ -5,7 +5,7 @@
 Compile with `g++` (C++17):
 
 ```powershell
-g++ -Wall -Wextra -std=c++17 -Iinclude src/main.cpp src/state.cpp src/ui.cpp src/crypto.cpp src/tickets.cpp src/transactions.cpp src/blockchain.cpp src/persistence.cpp -o ticketchain.exe
+g++ -Wall -Wextra -std=c++17 -Iinclude -Ivendor src/main.cpp src/state.cpp src/ui.cpp src/crypto.cpp src/tickets.cpp src/transactions.cpp src/blockchain.cpp src/persistence.cpp src/server.cpp -o ticketchain.exe -lws2_32
 ```
 
 Run the application:
