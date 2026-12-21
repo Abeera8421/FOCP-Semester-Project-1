@@ -91,6 +91,7 @@ int main(int argc, char* argv[])
             case 12: saveBlockchain(); break;
             case 13: manualTamperBlock(); break;
             case 14: restoreTamperedBlock(); break;
+            case 15: loadBlockchain(); break;
             case 0:
                 saveBlockchain();
                 displaySummaryReport();

@@ -59,7 +59,8 @@ void showMenu()
          << WHITE << "      11. " << RESET << "64-Bit ARX Avalanche Demo\n"
          << WHITE << "      12. " << RESET << "Save Blockchain to Disk\n"
          << WHITE << "      13. " << RESET << "Manual Tamper Block\n"
-         << WHITE << "      14. " << RESET << "Restore Tampered Block\n\n"
+         << WHITE << "      14. " << RESET << "Restore Tampered Block\n"
+         << WHITE << "      15. " << RESET << "Load Blockchain from Disk\n"
          << RED << BOLD << "      0.  Exit & Session Summary Report\n\n" << RESET
          << ORANGE << BOLD << "  +==================================================================+\n\n" << RESET;
 }
