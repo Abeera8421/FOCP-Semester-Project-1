@@ -1,0 +1,14 @@
+{
+    "configurations": [
+        {
+            "name": "Mac",
+            "includePath": [
+                "${workspaceFolder}/**",
+                "${workspaceFolder}/include",
+                "${workspaceFolder}/vendor"
+            ],
+            "cppStandard": "c++17"
+        }
+    ],
+    "version": 4
+}
