@@ -37,9 +37,9 @@ void showMenu()
     cout << "    ███████╗ ██║ ╚████║    ██║    ██║  ██║    ██║    ██╔╝ ██╗\n";
     cout << "    ╚══════╝ ╚═╝  ╚═══╝    ╚═╝    ╚═╝  ╚═╝    ╚═╝    ╚═╝  ╚═╝\n\n" << RESET;
 
-    cout << ORANGE << BOLD << "  +==================================================================+\n"
+        cout << ORANGE << BOLD << "  +====================================================================+\n"
          << "  |   " << WHITE << BOLD << "ENTRYX  |  BLOCKCHAIN EVENT TICKETING  |  NUST SEECS (BESE-26)" << ORANGE << "   |\n"
-         << "  +==================================================================+\n\n" << RESET;
+         << "  +====================================================================+\n\n" << RESET;
 
     cout << CYAN << BOLD << "    [ 01 // SETUP & DIGITAL PASSES ]\n\n" << RESET
          << WHITE << "      1.  " << RESET << "Create Wallet " << DIM << "(Student / PoA Organizer)\n" << RESET
