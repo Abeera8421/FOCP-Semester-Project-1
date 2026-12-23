@@ -3,7 +3,7 @@
 **Course:** CS 110: Fundamentals of Computer Programming (Semester Project — Phase II)  
 **Institution:** National University of Sciences & Technology (NUST), SEECS — Faculty of Computing (BESE-26 / BESE-17 A)  
 **Instructor:** Dr. Momina Moetesum  
-**Repository:** [https://github.com](https://github.com/Abeera8421/FOCP-Semester-Project-1.git)
+**Repository:** https://github.com](https://github.com/Abeera8421/FOCP-Semester-Project-1.git
 
 ---
 
